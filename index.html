@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Garajul meu">
+<meta name="theme-color" content="#F3F4F6">
+<title>Garajul meu</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#F3F4F6;--card:#fff;--text:#111827;--muted:#4B5563;--line:#E5E7EB;--accent:#1E3A8A;--accent2:#E0E7FF;--danger:#B91C1C;--dangerBg:#FEE2E2;--dangerText:#991B1B;--warn:#D97706;--warnBg:#FEF3C7;--warnText:#92400E;--ok:#15803D;--okBg:#DCFCE7;--okText:#166534;--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;font-size:16px;-webkit-text-size-adjust:100%}
+body{padding-bottom:calc(76px + var(--sab))}
+a{color:inherit;text-decoration:none}
+button,input,select,textarea{font:inherit;color:inherit}
+header.top{position:sticky;top:0;z-index:5;background:rgba(243,244,246,.94);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);padding:calc(var(--sat) + 10px) 16px 10px;display:flex;align-items:center;gap:10px;min-height:56px}
+header.top h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.3px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header.top .sub{font-size:13px;color:var(--muted);font-weight:400}
+.iconbtn{width:44px;height:44px;border-radius:22px;border:none;background:var(--card);display:flex;align-items:center;justify-content:center;font-size:24px;color:var(--accent);flex-shrink:0;cursor:pointer}
+.iconbtn.primary{background:var(--accent);color:#fff}
+main{padding:4px 16px 24px;display:flex;flex-direction:column;gap:18px}
+h2.sec{margin:0 0 8px;font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.card{background:var(--card);border-radius:16px;overflow:hidden}
+.pad{padding:14px}
+.row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid #F3F4F6;min-height:56px;cursor:pointer}
+.row:last-child{border-bottom:none}
+.row .grow{flex:1;min-width:0}
+.row .t{font-size:15px;font-weight:600}
+.row .s{font-size:13px;color:var(--muted);margin-top:1px}
+.chev{color:#9CA3AF;font-size:20px}
+.dot{width:10px;height:10px;border-radius:5px;flex-shrink:0}
+.dot.exp{background:var(--danger)}.dot.soon{background:var(--warn)}.dot.ok{background:var(--ok)}
+.pill{font-size:12px;font-weight:600;padding:4px 8px;border-radius:8px;white-space:nowrap}
+.pill.exp{color:var(--dangerText);background:var(--dangerBg)}.pill.soon{color:var(--warnText);background:var(--warnBg)}.pill.ok{color:var(--okText);background:var(--okBg)}.pill.none{color:var(--muted);background:#F3F4F6}
+.avatar{width:44px;height:44px;border-radius:12px;background:var(--accent2);color:var(--accent);font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.thumb{width:52px;height:40px;border-radius:6px;background:var(--accent2);color:var(--accent);font-size:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.btn{min-height:48px;border-radius:12px;border:none;background:var(--accent);color:#fff;font-weight:600;font-size:15px;padding:0 16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center}
+.btn.sec{background:#EEF2FF;color:var(--accent);border:1px solid #C7D2FE}
+.btn.ghost{background:var(--card);color:var(--text);border:1px solid #D1D5DB}
+.btn.danger{background:var(--card);color:var(--danger);border:1px solid #FCA5A5}
+.btn.block{width:100%}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.hero{display:flex;align-items:center;gap:14px;background:var(--accent);color:#fff;border-radius:18px;padding:18px;cursor:pointer}
+.hero .ic{width:48px;height:48px;border-radius:14px;background:#3B5BCC;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.hero .t{font-size:18px;font-weight:600}.hero .s{font-size:13px;color:#C7D2FE;margin-top:2px}
+.banner{border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.45}
+.banner.info{background:#EEF2FF;color:#1E3A8A}.banner.warn{background:var(--warnBg);color:var(--warnText)}
+.banner b{font-weight:600}
+.banner .act{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
+.banner .act button{min-height:36px;border-radius:10px;border:none;padding:0 12px;font-weight:600;font-size:14px;background:rgba(255,255,255,.75);color:inherit;cursor:pointer}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--line);border-radius:12px;padding:3px}
+.seg a{min-height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--muted)}
+.seg a.on{background:var(--card);color:var(--text);font-weight:600}
+.empty{text-align:center;color:var(--muted);font-size:14px;padding:22px 14px;line-height:1.5}
+form.f{display:flex;flex-direction:column;gap:14px}
+.fld{display:flex;flex-direction:column;gap:6px}
+.fld label{font-size:13px;font-weight:600;color:var(--muted)}
+.fld input,.fld select,.fld textarea{width:100%;min-height:48px;border-radius:12px;border:1px solid #D1D5DB;background:var(--card);padding:10px 12px;font-size:16px;-webkit-appearance:none;appearance:none}
+.fld textarea{min-height:80px;resize:vertical}
+.fld select{background-image:linear-gradient(45deg,transparent 50%,#6B7280 50%),linear-gradient(135deg,#6B7280 50%,transparent 50%);background-position:calc(100% - 18px) 21px,calc(100% - 13px) 21px;background-size:5px 5px;background-repeat:no-repeat;padding-right:32px}
+.fld .hint{font-size:12px;color:var(--muted)}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px}
+.chk input{width:22px;height:22px}
+.err{color:var(--danger);font-size:13px}
+.files{display:flex;flex-wrap:wrap;gap:8px}
+.files .f1{position:relative;width:84px;height:64px;border-radius:8px;overflow:hidden;background:var(--accent2);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600}
+.files .f1 img{width:100%;height:100%;object-fit:cover}
+.files .f1 button{position:absolute;top:2px;right:2px;width:26px;height:26px;border-radius:13px;border:none;background:rgba(17,24,39,.75);color:#fff;font-size:15px;line-height:1;cursor:pointer}
+.gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.gallery .g{aspect-ratio:1.4/1;border-radius:10px;overflow:hidden;background:var(--accent2);display:flex;align-items:center;justify-content:center;color:var(--accent);font-weight:600;cursor:pointer}
+.gallery .g img{width:100%;height:100%;object-fit:cover}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid #F3F4F6;font-size:15px}
+.kv:last-child{border-bottom:none}
+.kv span:first-child{color:var(--muted)}
+.kv span:last-child{text-align:right;font-weight:500;word-break:break-word}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stat{background:var(--card);border-radius:14px;padding:12px}
+.stat .n{font-size:20px;font-weight:700}.stat .l{font-size:12px;color:var(--muted);margin-top:2px}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:4px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid #D1D5DB;background:var(--card);font-size:14px;white-space:nowrap;cursor:pointer;flex-shrink:0}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:rgba(255,255,255,.96);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px 4px calc(6px + var(--sab))}
+nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:50px;font-size:11px;color:var(--muted)}
+nav.tabs a.on{color:var(--accent);font-weight:600}
+nav.tabs svg{width:24px;height:24px}
+/* control rutier */
+body.dark{background:#0F172A}
+body.dark header.top{background:rgba(15,23,42,.94);color:#F8FAFC}
+body.dark header.top .sub{color:#94A3B8}
+body.dark .iconbtn{background:#1E293B;color:#F8FAFC}
+body.dark main{color:#F8FAFC}
+.dcard{background:#1E293B;border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.dcard .t{font-size:16px;font-weight:600}
+.idimg{width:100%;aspect-ratio:1.58/1;border-radius:12px;background:#334155;color:#CBD5E1;display:flex;align-items:center;justify-content:center;font-size:14px;overflow:hidden;cursor:pointer;text-align:center;padding:8px}
+.idimg img{width:100%;height:100%;object-fit:contain;background:#0B1220}
+.dgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.dtile{background:#1E293B;border-radius:14px;padding:12px;min-height:76px;cursor:pointer;color:#F8FAFC;border:none;text-align:left}
+.dtile .t{font-size:15px;font-weight:600}.dtile .s{font-size:12px;color:#94A3B8;margin-top:4px}
+.dtile .s.soon{color:#FCD34D}.dtile .s.exp{color:#FCA5A5}
+.dtile.missing{opacity:.55}
+body.dark .chip{background:transparent;border-color:#334155;color:#CBD5E1}
+body.dark .chip.on{background:#F8FAFC;color:#0F172A;border-color:#F8FAFC}
+.btn.dk{background:#3B5BCC}
+.btn.dkg{background:transparent;border:1px solid #334155;color:#CBD5E1}
+.note{font-size:12px;line-height:1.5;color:#94A3B8}
+/* overlays */
+.overlay{position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column}
+.overlay .bar2{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(var(--sat) + 8px) 12px 8px;color:#fff}
+.overlay .bar2 .ttl{font-size:15px;font-weight:600;flex:1;text-align:center;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.overlay .stage{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;touch-action:pinch-zoom pan-x pan-y}
+.overlay .stage img{max-width:100%;max-height:100%;object-fit:contain}
+.overlay .nav2{display:flex;justify-content:space-between;align-items:center;padding:8px 12px calc(var(--sab) + 12px);color:#fff;font-size:14px}
+.overlay .iconbtn{background:rgba(255,255,255,.15);color:#fff}
+.sheet{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.sheet .in{background:var(--bg);width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:18px 16px calc(var(--sab) + 18px);display:flex;flex-direction:column;gap:12px}
+.sheet h3{margin:0;font-size:18px}
+.sheet p{margin:0;font-size:14px;color:var(--muted);line-height:1.5}
+#lock{position:fixed;inset:0;z-index:100;background:var(--accent);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px}
+#lock h2{margin:0;font-size:24px}
+#lock input{width:220px;min-height:54px;border-radius:14px;border:none;text-align:center;font-size:26px;letter-spacing:10px;color:var(--text)}
+#lock .btn{background:#fff;color:var(--accent);width:220px}
+#lock .btn.sec{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5)}
+#lock .err{color:#FECACA;min-height:18px}
+#toast{position:fixed;left:50%;bottom:calc(var(--sab) + 90px);transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:200;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%;text-align:center}
+#toast.on{opacity:1}
+.hidden{display:none!important}
+.small{font-size:13px;color:var(--muted);line-height:1.5}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<nav class="tabs" id="tabs"></nav>
+<div id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="pickCam" accept="image/*" capture="environment" class="hidden">
+<input type="file" id="pickAny" accept="image/*,application/pdf" multiple class="hidden">
+<input type="file" id="pickBackup" accept=".json,application/json" class="hidden">
+<script>
+'use strict';
+/* ---------- utilitare ---------- */
+const APP_VERSION = '1.0.0';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id' + Date.now().toString(36) + Math.random().toString(36).slice(2));
+const todayISO = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+const fmtDate = iso => { if (!iso) return ''; const [y,m,d] = iso.split('-'); return `${d}.${m}.${y}`; };
+const num = v => { if (v === '' || v == null) return null; const n = Number(String(v).replace(',', '.')); return isFinite(n) ? n : null; };
+const fmtNum = (n, d = 0) => (n == null ? '–' : Number(n).toLocaleString('ro-RO', {maximumFractionDigits: d, minimumFractionDigits: 0}));
+const fmtMoney = n => fmtNum(n, 2) + ' lei';
+const fmtKm = n => n == null ? '' : fmtNum(n) + ' km';
+function daysUntil(iso) { if (!iso) return null; const [y,m,d] = iso.split('-').map(Number); const t = new Date(); const a = Date.UTC(y, m-1, d); const b = Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()); return Math.round((a - b) / 864e5); }
+function statusOf(days) { if (days == null) return 'none'; if (days < 0) return 'exp'; if (days <= 30) return 'soon'; return 'ok'; }
+function daysLabel(days) {
+  if (days == null) return 'fără dată';
+  if (days < 0) return days === -1 ? 'expirat ieri' : `expirat de ${-days} zile`;
+  if (days === 0) return 'expiră azi';
+  if (days === 1) return 'expiră mâine';
+  return `în ${days} zile`;
+}
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 2400); }
+function initials(name) { return String(name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '?'; }
+async function sha256(text) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)); return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join(''); }
+const b64 = { from(buf) { let s = ''; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); }, to(str) { const s = atob(str); const a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; } };
+
+/* ---------- liste ---------- */
+const CAR_DOCS = [
+  {k:'talon', n:'Talon', exp:false},
+  {k:'civ', n:'CIV', exp:false},
+  {k:'rca', n:'RCA', exp:true},
+  {k:'casco', n:'CASCO', exp:true},
+  {k:'itp', n:'ITP', exp:true},
+  {k:'rovinieta', n:'Rovinietă', exp:true},
+  {k:'impozit', n:'Impozit auto', exp:true},
+  {k:'trusa', n:'Trusă medicală', exp:true},
+  {k:'extinctor', n:'Extinctor', exp:true},
+  {k:'altul', n:'Alt document', exp:true}
+];
+const DRIVER_DOCS = [
+  {k:'ci', n:'Carte de identitate', exp:true},
+  {k:'permis', n:'Permis de conducere', exp:true},
+  {k:'medical', n:'Aviz medical / atestat', exp:true},
+  {k:'altul', n:'Alt document', exp:true}
+];
+const SERVICE_TYPES = ['Revizie ulei și filtre','Distribuție','Frâne (plăcuțe / discuri)','Anvelope: montat iarnă','Anvelope: montat vară','Baterie','Climatizare','Reparație','Altele'];
+const EXPENSE_CATS = ['Taxe și impozite','Asigurări','Parcare','Spălătorie','Amenzi','Accesorii','Altele'];
+const FUELS = ['Benzină','Motorină','GPL','Hibrid','Electric'];
+const TIRES = ['Vară','Iarnă','All season'];
+const docDef = d => (d.ownerType === 'driver' ? DRIVER_DOCS : CAR_DOCS).find(x => x.k === d.type) || {k:'altul', n:'Document', exp:true};
+const docName = d => d.type === 'altul' ? (d.title || 'Alt document') : docDef(d).n;
+
+/* ---------- baza de date (IndexedDB, doar pe telefon) ---------- */
+const STORES = ['cars','drivers','docs','entries','files','meta'];
+const DB = {
+  db: null,
+  open() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('garajul-meu', 1);
+      r.onupgradeneeded = () => { STORES.forEach(s => { if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s, {keyPath: 'id'}); }); };
+      r.onsuccess = () => { this.db = r.result; res(); };
+      r.onerror = () => rej(r.error);
+    });
+  },
+  tx(store, mode, fn) {
+    return new Promise((res, rej) => {
+      const t = this.db.transaction(store, mode); const s = t.objectStore(store); let out;
+      const r = fn(s); if (r) r.onsuccess = () => { out = r.result; };
+      t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+    });
+  },
+  all(s) { return this.tx(s, 'readonly', st => st.getAll()); },
+  get(s, id) { return this.tx(s, 'readonly', st => st.get(id)); },
+  put(s, o) { return this.tx(s, 'readwrite', st => st.put(o)); },
+  del(s, id) { return this.tx(s, 'readwrite', st => st.delete(id)); },
+  clear(s) { return this.tx(s, 'readwrite', st => st.clear()); }
+};
+const S = {cars: [], drivers: [], docs: [], entries: [], meta: {}};
+async function loadAll() {
+  S.cars = (await DB.all('cars')).sort((a, b) => (a.created || 0) - (b.created || 0));
+  S.drivers = (await DB.all('drivers')).sort((a, b) => (a.created || 0) - (b.created || 0));
+  S.docs = await DB.all('docs');
+  S.entries = await DB.all('entries');
+  const m = await DB.all('meta'); S.meta = {}; m.forEach(x => S.meta[x.id] = x.value);
+}
+async function setMeta(k, v) { S.meta[k] = v; await DB.put('meta', {id: k, value: v}); }
+const car = id => S.cars.find(c => c.id === id);
+const driver = id => S.drivers.find(d => d.id === id);
+const ownerLabel = d => { if (d.ownerType === 'car') { const c = car(d.ownerId); return c ? c.name + (c.plate ? ' · ' + c.plate : '') : '?'; } const p = driver(d.ownerId); return p ? p.name : '?'; };
+async function cleanupOrphanFiles() {
+  const used = new Set(); S.docs.forEach(d => (d.fileIds || []).forEach(f => used.add(f))); S.entries.forEach(e => (e.fileIds || []).forEach(f => used.add(f)));
+  const keys = await DB.tx('files', 'readonly', st => st.getAllKeys());
+  for (const k of keys || []) if (!used.has(k)) await DB.del('files', k);
+}
+
+/* ---------- fișiere (poze / PDF) ---------- */
+const urlCache = new Map();
+async function fileURL(id) {
+  if (urlCache.has(id)) return urlCache.get(id);
+  const f = await DB.get('files', id); if (!f) return null;
+  const u = {url: URL.createObjectURL(f.blob), type: f.type, name: f.name}; urlCache.set(id, u); return u;
+}
+async function hydrateImages(root = document) {
+  for (const el of $$('[data-file]', root)) {
+    const u = await fileURL(el.dataset.file);
+    if (!u) { el.textContent = '—'; continue; }
+    if (u.type === 'application/pdf') { el.textContent = 'PDF'; }
+    else { el.innerHTML = ''; const img = new Image(); img.alt = el.dataset.alt || 'Document'; img.src = u.url; el.appendChild(img); }
+  }
+}
+function loadImage(file) {
+  return new Promise((res, rej) => { const u = URL.createObjectURL(file); const img = new Image(); img.onload = () => { URL.revokeObjectURL(u); res(img); }; img.onerror = () => { URL.revokeObjectURL(u); rej(new Error('Imagine invalidă')); }; img.src = u; });
+}
+async function processFile(file) {
+  if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+    return {id: uid(), blob: file, type: 'application/pdf', name: file.name || 'document.pdf'};
+  }
+  const img = await loadImage(file);
+  const max = 1800; let w = img.naturalWidth, h = img.naturalHeight;
+  const k = Math.min(1, max / Math.max(w, h)); w = Math.round(w * k); h = Math.round(h * k);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(img, 0, 0, w, h);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
+  return {id: uid(), blob: blob || file, type: 'image/jpeg', name: 'poza.jpg'};
+}
+function pickFiles(camera) {
+  return new Promise(res => {
+    const inp = camera ? $('#pickCam') : $('#pickAny'); inp.value = '';
+    inp.onchange = () => res(Array.from(inp.files || []));
+    inp.click();
+  });
+}
+
+/* ---------- termene ---------- */
+function deadlines() {
+  const out = [];
+  for (const d of S.docs) {
+    if (!d.expiry) continue;
+    if (d.ownerType === 'car' && !car(d.ownerId)) continue;
+    if (d.ownerType === 'driver' && !driver(d.ownerId)) continue;
+    const days = daysUntil(d.expiry);
+    out.push({kind: 'doc', id: d.id, carId: d.ownerType === 'car' ? d.ownerId : null, title: docName(d), sub: ownerLabel(d), days, st: statusOf(days), label: daysLabel(days), href: '#/doc/' + d.id, date: d.expiry});
+  }
+  const latest = {};
+  for (const e of S.entries) if (e.kind === 'service' && (e.nextDate || e.nextKm)) { const k = e.carId + '|' + e.serviceType; if (!latest[k] || (e.date || '') > (latest[k].date || '')) latest[k] = e; }
+  for (const e of Object.values(latest)) {
+    const c = car(e.carId); if (!c) continue;
+    let st = 'ok', label = '', days = null, sortKey = 9999;
+    if (e.nextDate) { days = daysUntil(e.nextDate); st = statusOf(days); label = daysLabel(days); sortKey = days; }
+    if (e.nextKm && c.km != null) {
+      const left = e.nextKm - c.km; const kst = left <= 0 ? 'exp' : left <= 1000 ? 'soon' : 'ok';
+      const rank = {exp: 0, soon: 1, ok: 2, none: 3};
+      if (rank[kst] < rank[st] || !e.nextDate) { st = kst; label = left <= 0 ? `depășit cu ${fmtNum(-left)} km` : `mai sunt ${fmtNum(left)} km`; sortKey = kst === 'exp' ? -1 : kst === 'soon' ? 5 : 9999; }
+    }
+    out.push({kind: 'service', id: e.id, carId: e.carId, title: e.serviceType, sub: c.name + (c.plate ? ' · ' + c.plate : ''), days: sortKey, st, label, href: '#/entry/' + e.id, date: e.nextDate});
+  }
+  const rank = {exp: 0, soon: 1, ok: 2, none: 3};
+  return out.sort((a, b) => rank[a.st] - rank[b.st] || (a.days ?? 9999) - (b.days ?? 9999));
+}
+
+/* ---------- calendar (.ics) ---------- */
+function icsEscape(s) { return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n'); }
+function icsEvent(title, iso, desc) {
+  const d = iso.replace(/-/g, ''); const [y, m, dd] = iso.split('-').map(Number);
+  const n = new Date(Date.UTC(y, m - 1, dd + 1)); const d2 = n.getUTCFullYear() + String(n.getUTCMonth() + 1).padStart(2, '0') + String(n.getUTCDate()).padStart(2, '0');
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const alarm = t => ['BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEscape(title), 'TRIGGER:' + t, 'END:VALARM'];
+  return ['BEGIN:VEVENT', 'UID:' + uid() + '@garajul-meu', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + d, 'DTEND;VALUE=DATE:' + d2, 'SUMMARY:' + icsEscape(title), 'DESCRIPTION:' + icsEscape(desc || ''), ...alarm('-P30D'), ...alarm('-P7D'), ...alarm('-P1D'), 'END:VEVENT'];
+}
+function openICS(events, filename) {
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Garajul meu//RO', 'CALSCALE:GREGORIAN', ...events.flat(), 'END:VCALENDAR'];
+  const blob = new Blob([lines.join('\r\n')], {type: 'text/calendar;charset=utf-8'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename || 'termen.ics';
+  document.body.appendChild(a); a.click(); a.remove();
+  toast('Deschide fișierul și apasă „Adaugă tot” în Calendar');
+}
+function addDocToCalendar(d) { openICS([icsEvent(`${docName(d)} expiră – ${ownerLabel(d)}`, d.expiry, 'Adăugat din Garajul meu')], 'termen-' + d.type + '.ics'); }
+
+/* ---------- interfață comună ---------- */
+const ICONS = {
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>',
+  car: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 16H3v-4l2-5h14l2 5v4h-2"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/><path d="M9.3 16.5h5.4"/></svg>',
+  user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>',
+  money: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+  cog: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  shield: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg>'
+};
+function renderTabs(active) {
+  const t = [['home', '#/', 'Acasă'], ['cars', '#/cars', 'Mașini'], ['drivers', '#/drivers', 'Șoferi'], ['costs', '#/costs', 'Cheltuieli'], ['settings', '#/settings', 'Setări']];
+  const ic = {home: ICONS.home, cars: ICONS.car, drivers: ICONS.user, costs: ICONS.money, settings: ICONS.cog};
+  $('#tabs').innerHTML = t.map(([k, h, n]) => `<a href="${h}" class="${k === active ? 'on' : ''}" ${k === active ? 'aria-current="page"' : ''}>${ic[k]}<span>${n}</span></a>`).join('');
+}
+function header(title, opts = {}) {
+  return `<header class="top">${opts.back ? `<a class="iconbtn" href="${opts.back}" aria-label="Înapoi">‹</a>` : ''}<h1>${esc(title)}${opts.sub ? `<div class="sub">${esc(opts.sub)}</div>` : ''}</h1>${opts.action || ''}</header>`;
+}
+function rowHTML({href, left, title, sub, right, attrs = ''}) {
+  return `<a class="row" href="${href}" ${attrs}>${left || ''}<div class="grow"><div class="t">${esc(title)}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>${right || '<span class="chev">›</span>'}</a>`;
+}
+function deadlineRow(x) { return rowHTML({href: x.href, left: `<span class="dot ${x.st}"></span>`, title: x.title, sub: esc(x.sub), right: `<span class="pill ${x.st}">${esc(x.label)}</span>`}); }
+function field(label, input, hint) { return `<div class="fld"><label>${esc(label)}</label>${input}${hint ? `<div class="hint">${esc(hint)}</div>` : ''}</div>`; }
+function inp(name, val, attrs = '') { return `<input name="${name}" value="${esc(val ?? '')}" ${attrs}>`; }
+function sel(name, opts, val, attrs = '') { return `<select name="${name}" ${attrs}>${opts.map(o => { const [v, n] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${String(v) === String(val ?? '') ? 'selected' : ''}>${esc(n)}</option>`; }).join('')}</select>`; }
+function formData(form) { const o = {}; new FormData(form).forEach((v, k) => o[k] = typeof v === 'string' ? v.trim() : v); return o; }
+
+/* uploader de poze folosit în formulare */
+const UP = {ids: []};
+function uploaderHTML() {
+  return `<div class="fld"><label>Poze / PDF</label><div class="files" id="upFiles"></div><div class="grid2"><button type="button" class="btn" id="upCam">Fă o poză</button><button type="button" class="btn sec" id="upAny">Galerie / Fișiere</button></div><div class="hint">Pozele se micșorează automat ca să nu ocupe mult spațiu.</div></div>`;
+}
+async function refreshUploader() {
+  const box = $('#upFiles'); if (!box) return;
+  box.innerHTML = UP.ids.map(id => `<div class="f1"><span data-file="${id}"></span><button type="button" aria-label="Șterge poza" data-rm="${id}">×</button></div>`).join('');
+  $$('.f1 [data-file]', box).forEach(s => { s.style.cssText = 'width:100%;height:100%;display:flex;align-items:center;justify-content:center'; });
+  await hydrateImages(box);
+  $$('[data-rm]', box).forEach(b => b.onclick = () => { UP.ids = UP.ids.filter(x => x !== b.dataset.rm); refreshUploader(); });
+}
+function bindUploader() {
+  const add = async camera => {
+    const files = await pickFiles(camera); if (!files.length) return;
+    toast('Se procesează…');
+    for (const f of files) { try { const rec = await processFile(f); await DB.put('files', rec); UP.ids.push(rec.id); } catch (e) { toast('Nu am putut citi fișierul: ' + f.name); } }
+    refreshUploader();
+  };
+  $('#upCam').onclick = () => add(true); $('#upAny').onclick = () => add(false);
+  refreshUploader();
+}
+
+/* ---------- ecrane ---------- */
+function viewHome() {
+  renderTabs('home');
+  const dl = deadlines().filter(x => x.st !== 'ok' || (x.days != null && x.days <= 60));
+  const bad = dl.filter(x => x.st === 'exp').length, soon = dl.filter(x => x.st === 'soon').length;
+  let sub = S.cars.length === 1 ? '1 mașină' : `${S.cars.length} mașini`;
+  if (bad) sub += ` · ${bad} expirat${bad > 1 ? 'e' : ''}`; else if (soon) sub += ` · ${soon} în curând`;
+  let html = header('Garajul meu', {sub, action: `<a class="iconbtn primary" href="#/car/new" aria-label="Adaugă mașină">+</a>`}) + '<main>';
+  const standalone = window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  if (!standalone && !S.meta.hideInstall) html += `<div class="banner info"><b>Instalează aplicația:</b> în Safari apasă butonul Partajare, apoi „Adaugă pe ecranul principal”. Așa merge offline, iar datele nu sunt șterse automat de iPhone.<div class="act"><button id="hideInstall">Am înțeles</button></div></div>`;
+  const hasData = S.cars.length || S.drivers.length;
+  const lb = S.meta.lastBackup; const lbDays = lb ? Math.floor((Date.now() - lb) / 864e5) : null;
+  if (hasData && (lb == null || lbDays >= 30)) html += `<div class="banner warn"><b>${lb == null ? 'N-ai făcut încă niciun backup.' : `Ultimul backup e de acum ${lbDays} zile.`}</b> Datele stau doar pe acest telefon.<div class="act"><button onclick="location.hash='#/settings'">Fă backup acum</button></div></div>`;
+  html += `<a class="hero" href="#/control"><div class="ic">${ICONS.shield}</div><div style="flex:1"><div class="t">Control rutier</div><div class="s">Buletin, permis, talon, RCA · offline</div></div><span style="font-size:22px;color:#C7D2FE">›</span></a>`;
+  html += `<section><h2 class="sec">Termene</h2><div class="card">${dl.length ? dl.slice(0, 8).map(deadlineRow).join('') : `<div class="empty">${hasData ? 'Nimic nu expiră în următoarele 60 de zile.' : 'Adaugă o mașină și documentele ei ca să vezi aici termenele.'}</div>`}</div></section>`;
+  html += `<section><h2 class="sec">Mașinile mele</h2><div class="card">${S.cars.length ? S.cars.map(carRow).join('') : `<div class="empty">Nicio mașină încă.<br><br><a class="btn" href="#/car/new">Adaugă prima mașină</a></div>`}</div></section>`;
+  html += '</main>';
+  return {html, after() { const h = $('#hideInstall'); if (h) h.onclick = async () => { await setMeta('hideInstall', true); render(); }; }};
+}
+function carRow(c) {
+  const worst = deadlines().filter(x => x.carId === c.id && x.st !== 'ok')[0];
+  return rowHTML({href: '#/car/' + c.id, left: `<div class="avatar">${esc(initials(c.name))}</div>`, title: c.name, sub: esc([c.plate, c.km != null ? fmtKm(c.km) : ''].filter(Boolean).join(' · ')), right: worst ? `<span class="pill ${worst.st}">${worst.st === 'exp' ? 'atenție' : 'curând'}</span>` : '<span class="chev">›</span>'});
+}
+function viewCars() {
+  renderTabs('cars');
+  return {html: header('Mașini', {action: `<a class="iconbtn primary" href="#/car/new" aria-label="Adaugă mașină">+</a>`}) + `<main><div class="card">${S.cars.length ? S.cars.map(carRow).join('') : '<div class="empty">Nicio mașină încă.</div>'}</div><a class="btn block" href="#/car/new">Adaugă mașină</a></main>`};
+}
+function viewCar(id, q) {
+  renderTabs('cars');
+  const c = car(id); if (!c) return notFound();
+  const tab = q.tab || 'docs';
+  let html = header(c.name, {back: '#/cars', sub: [c.plate, c.year, c.km != null ? fmtKm(c.km) : ''].filter(Boolean).join(' · '), action: `<a class="iconbtn" href="#/car/${id}/edit" aria-label="Editează mașina" ><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></a>`}) + '<main>';
+  html += `<nav class="seg"><a href="#/car/${id}?tab=docs" class="${tab === 'docs' ? 'on' : ''}">Documente</a><a href="#/car/${id}?tab=service" class="${tab === 'service' ? 'on' : ''}">Service</a><a href="#/car/${id}?tab=costs" class="${tab === 'costs' ? 'on' : ''}">Cheltuieli</a></nav>`;
+  if (tab === 'docs') {
+    const docs = S.docs.filter(d => d.ownerType === 'car' && d.ownerId === id).sort((a, b) => CAR_DOCS.findIndex(x => x.k === a.type) - CAR_DOCS.findIndex(x => x.k === b.type));
+    html += `<div class="card">${docs.length ? docs.map(docRow).join('') : '<div class="empty">Niciun document. Adaugă talonul, RCA, ITP și restul.</div>'}</div>`;
+    html += `<a class="btn block" href="#/doc/new?owner=car:${id}">Adaugă document</a>`;
+    const missing = CAR_DOCS.filter(t => ['talon', 'rca', 'itp', 'rovinieta'].includes(t.k) && !docs.some(d => d.type === t.k)).map(t => t.n);
+    if (missing.length) html += `<div class="small">Lipsesc: ${esc(missing.join(', '))}.</div>`;
+    const tires = c.tires ? `Anvelope montate acum: ${esc(c.tires)}. ` : '';
+    if (tires) html += `<div class="small">${tires}</div>`;
+  } else if (tab === 'service') {
+    const list = S.entries.filter(e => e.carId === id && e.kind === 'service').sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    html += `<a class="btn block" href="#/entry/new?car=${id}&kind=service">Adaugă intervenție service</a>`;
+    html += `<div class="card">${list.length ? list.map(entryRow).join('') : '<div class="empty">Niciun service înregistrat. Poți seta și următoarea revizie (la dată sau la km) ca să apară la termene.</div>'}</div>`;
+  } else {
+    const list = S.entries.filter(e => e.carId === id && e.kind !== 'service').sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    const yr = String(new Date().getFullYear()); const st = carStats(id, yr);
+    html += `<div class="stats"><div class="stat"><div class="n">${fmtMoney(st.total)}</div><div class="l">Total ${yr} (incl. service)</div></div><div class="stat"><div class="n">${st.cons != null ? fmtNum(st.cons, 1) + ' l' : '–'}</div><div class="l">Consum mediu / 100 km</div></div></div>`;
+    html += `<div class="grid2"><a class="btn" href="#/entry/new?car=${id}&kind=fuel">Plin</a><a class="btn sec" href="#/entry/new?car=${id}&kind=expense">Altă cheltuială</a></div>`;
+    html += `<div class="card">${list.length ? list.map(entryRow).join('') : '<div class="empty">Nicio cheltuială încă.</div>'}</div>`;
+  }
+  html += '</main>';
+  return {html, after: () => hydrateImages()};
+}
+function docRow(d) {
+  const days = d.expiry ? daysUntil(d.expiry) : null; const st = statusOf(days);
+  const n = (d.fileIds || []).length;
+  const sub = [d.expiry ? `Expiră ${fmtDate(d.expiry)}` : (docDef(d).exp ? 'Fără dată de expirare setată' : ''), n ? `${n} ${n === 1 ? 'fișier' : 'fișiere'}` : 'fără poză'].filter(Boolean).join(' · ');
+  return rowHTML({href: '#/doc/' + d.id, left: `<div class="thumb" ${n ? `data-file="${d.fileIds[0]}"` : ''}>${n ? '' : '—'}</div>`, title: docName(d), sub: esc(sub), right: d.expiry ? `<span class="pill ${st}">${esc(daysLabel(days))}</span>` : '<span class="chev">›</span>'});
+}
+function entryRow(e) {
+  let title, sub;
+  if (e.kind === 'fuel') { title = 'Plin' + (e.liters ? ` · ${fmtNum(e.liters, 2)} l` : ''); }
+  else if (e.kind === 'service') { title = e.serviceType || 'Service'; }
+  else { title = e.category || 'Cheltuială'; }
+  sub = [fmtDate(e.date), e.km != null ? fmtKm(e.km) : '', e.kind === 'service' && e.workshop ? e.workshop : '', e.notes && e.kind === 'expense' ? e.notes : ''].filter(Boolean).join(' · ');
+  return rowHTML({href: '#/entry/' + e.id, title, sub: esc(sub), right: `<span style="font-weight:600;font-size:15px;white-space:nowrap">${e.amount != null ? fmtMoney(e.amount) : ''}</span>`});
+}
+function carForm(id) {
+  renderTabs('cars');
+  const c = id ? car(id) : {}; if (id && !c) return notFound();
+  const drv = [['', '— niciunul —'], ...S.drivers.map(d => [d.id, d.name])];
+  let html = header(id ? 'Editează mașina' : 'Mașină nouă', {back: id ? '#/car/' + id : '#/cars'}) + `<main><form class="f" id="f">
+  ${field('Marcă și model *', inp('name', c.name, 'required placeholder="ex. Dacia Logan" autocomplete="off"'))}
+  ${field('Număr de înmatriculare', inp('plate', c.plate, 'placeholder="ex. B 123 ABC" autocapitalize="characters" autocomplete="off"'))}
+  <div class="grid2">${field('An fabricație', inp('year', c.year, 'inputmode="numeric" placeholder="2019"'))}${field('Kilometri actuali', inp('km', c.km, 'inputmode="numeric" placeholder="84230"'))}</div>
+  ${field('Serie șasiu (VIN)', inp('vin', c.vin, 'autocapitalize="characters" autocomplete="off" maxlength="17"'))}
+  <div class="grid2">${field('Combustibil', sel('fuel', FUELS, c.fuel || 'Benzină'))}${field('Anvelope montate', sel('tires', [['', '—'], ...TIRES], c.tires))}</div>
+  ${field('Șofer principal', sel('driverId', drv, c.driverId), 'Al cui buletin și permis apar la Control rutier pentru mașina asta.')}
+  ${field('Note', `<textarea name="notes">${esc(c.notes || '')}</textarea>`)}
+  <div class="err" id="err"></div>
+  <button class="btn block" type="submit">Salvează</button>
+  ${id ? '<button class="btn danger block" type="button" id="del">Șterge mașina</button>' : ''}
+  </form></main>`;
+  return {html, after() {
+    $('#f').onsubmit = async ev => {
+      ev.preventDefault(); const o = formData(ev.target);
+      if (!o.name) { $('#err').textContent = 'Completează marca și modelul.'; return; }
+      const rec = Object.assign({}, c, {id: c.id || uid(), created: c.created || Date.now(), name: o.name, plate: o.plate.toUpperCase(), year: o.year, vin: o.vin.toUpperCase(), km: num(o.km), fuel: o.fuel, tires: o.tires, driverId: o.driverId, notes: o.notes});
+      await DB.put('cars', rec); await loadAll(); toast('Salvat'); location.hash = '#/car/' + rec.id;
+    };
+    const d = $('#del'); if (d) d.onclick = async () => {
+      if (!confirm(`Ștergi ${c.name} împreună cu toate documentele, pozele și cheltuielile ei? Nu se poate anula.`)) return;
+      for (const x of S.docs.filter(x => x.ownerType === 'car' && x.ownerId === id)) await DB.del('docs', x.id);
+      for (const x of S.entries.filter(x => x.carId === id)) await DB.del('entries', x.id);
+      await DB.del('cars', id); await loadAll(); await cleanupOrphanFiles(); toast('Mașina a fost ștearsă'); location.hash = '#/cars';
+    };
+  }};
+}
+function viewDrivers() {
+  renderTabs('drivers');
+  let html = header('Șoferi', {action: `<a class="iconbtn primary" href="#/driver/new" aria-label="Adaugă șofer">+</a>`}) + '<main>';
+  html += `<div class="card">${S.drivers.length ? S.drivers.map(d => { const n = S.docs.filter(x => x.ownerType === 'driver' && x.ownerId === d.id).length; return rowHTML({href: '#/driver/' + d.id, left: `<div class="avatar">${esc(initials(d.name))}</div>`, title: d.name, sub: esc(n ? `${n} documente` : 'fără documente')}); }).join('') : '<div class="empty">Adaugă-te pe tine (și pe ceilalți care conduc) ca să ai buletinul și permisul la îndemână la control.</div>'}</div>`;
+  html += `<a class="btn block" href="#/driver/new">Adaugă șofer</a></main>`;
+  return {html};
+}
+function viewDriver(id) {
+  renderTabs('drivers');
+  const p = driver(id); if (!p) return notFound();
+  const docs = S.docs.filter(d => d.ownerType === 'driver' && d.ownerId === id).sort((a, b) => DRIVER_DOCS.findIndex(x => x.k === a.type) - DRIVER_DOCS.findIndex(x => x.k === b.type));
+  let html = header(p.name, {back: '#/drivers', action: `<a class="iconbtn" href="#/driver/${id}/edit" aria-label="Editează" ><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></a>`}) + '<main>';
+  html += `<div class="card">${docs.length ? docs.map(docRow).join('') : '<div class="empty">Adaugă buletinul (față și verso) și permisul.</div>'}</div>`;
+  html += `<a class="btn block" href="#/doc/new?owner=driver:${id}">Adaugă document</a>`;
+  html += `<div class="small">De la 20.12.2026 (Legea 230/2026), la control e suficientă o copie a buletinului, fizică sau electronică, pentru documentele emise în România.</div></main>`;
+  return {html, after: () => hydrateImages()};
+}
+function driverForm(id) {
+  renderTabs('drivers');
+  const p = id ? driver(id) : {}; if (id && !p) return notFound();
+  const html = header(id ? 'Editează șofer' : 'Șofer nou', {back: id ? '#/driver/' + id : '#/drivers'}) + `<main><form class="f" id="f">
+  ${field('Nume *', inp('name', p.name, 'required autocomplete="name"'))}
+  ${field('Note', `<textarea name="notes">${esc(p.notes || '')}</textarea>`)}
+  <div class="err" id="err"></div>
+  <button class="btn block" type="submit">Salvează</button>
+  ${id ? '<button class="btn danger block" type="button" id="del">Șterge șoferul</button>' : ''}
+  </form></main>`;
+  return {html, after() {
+    $('#f').onsubmit = async ev => {
+      ev.preventDefault(); const o = formData(ev.target); if (!o.name) { $('#err').textContent = 'Completează numele.'; return; }
+      const rec = Object.assign({}, p, {id: p.id || uid(), created: p.created || Date.now(), name: o.name, notes: o.notes});
+      await DB.put('drivers', rec); await loadAll(); toast('Salvat'); location.hash = '#/driver/' + rec.id;
+    };
+    const d = $('#del'); if (d) d.onclick = async () => {
+      if (!confirm(`Ștergi șoferul ${p.name} și pozele documentelor lui? Nu se poate anula.`)) return;
+      for (const x of S.docs.filter(x => x.ownerType === 'driver' && x.ownerId === id)) await DB.del('docs', x.id);
+      for (const c of S.cars.filter(c => c.driverId === id)) { c.driverId = ''; await DB.put('cars', c); }
+      await DB.del('drivers', id); await loadAll(); await cleanupOrphanFiles(); toast('Șters'); location.hash = '#/drivers';
+    };
+  }};
+}
+function viewDoc(id) {
+  const d = S.docs.find(x => x.id === id); if (!d) return notFound();
+  renderTabs(d.ownerType === 'car' ? 'cars' : 'drivers');
+  const back = d.ownerType === 'car' ? '#/car/' + d.ownerId : '#/driver/' + d.ownerId;
+  const days = d.expiry ? daysUntil(d.expiry) : null; const st = statusOf(days);
+  let html = header(docName(d), {back, sub: ownerLabel(d), action: `<a class="iconbtn" href="#/doc/${id}/edit" aria-label="Editează" ><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></a>`}) + '<main>';
+  const ids = d.fileIds || [];
+  html += ids.length ? `<div class="gallery">${ids.map((f, i) => `<a class="g" href="#/view/${d.id}/${i}" data-file="${f}" data-alt="${esc(docName(d))}">…</a>`).join('')}</div>` : `<div class="card"><div class="empty">Nicio poză. Apasă „Edit” ca să adaugi.</div></div>`;
+  html += `<div class="card">${d.expiry ? `<div class="kv"><span>Expiră</span><span>${fmtDate(d.expiry)} <span class="pill ${st}">${esc(daysLabel(days))}</span></span></div>` : ''}${d.number ? `<div class="kv"><span>Număr / serie</span><span>${esc(d.number)}</span></div>` : ''}${d.cost != null ? `<div class="kv"><span>Cost</span><span>${fmtMoney(d.cost)}</span></div>` : ''}${d.notes ? `<div class="kv"><span>Note</span><span>${esc(d.notes)}</span></div>` : ''}${!d.expiry && !d.number && !d.notes && d.cost == null ? '<div class="kv"><span>Detalii</span><span>—</span></div>' : ''}</div>`;
+  if (d.expiry) html += `<button class="btn ghost block" id="cal">Adaugă termenul în Calendar</button>`;
+  html += '</main>';
+  return {html, after() { hydrateImages(); const c = $('#cal'); if (c) c.onclick = () => addDocToCalendar(d); }};
+}
+function docForm(id, q) {
+  let d;
+  if (id) { d = S.docs.find(x => x.id === id); if (!d) return notFound(); }
+  else { const [ot, oid] = String(q.owner || '').split(':'); if (!(ot === 'car' ? car(oid) : driver(oid))) return notFound(); d = {ownerType: ot, ownerId: oid, type: q.type || (ot === 'car' ? 'rca' : 'ci')}; }
+  renderTabs(d.ownerType === 'car' ? 'cars' : 'drivers');
+  UP.ids = [...(d.fileIds || [])];
+  const types = (d.ownerType === 'car' ? CAR_DOCS : DRIVER_DOCS).map(t => [t.k, t.n]);
+  const back = id ? '#/doc/' + id : (d.ownerType === 'car' ? '#/car/' + d.ownerId : '#/driver/' + d.ownerId);
+  const html = header(id ? 'Editează document' : 'Document nou', {back, sub: ownerLabel(d)}) + `<main><form class="f" id="f">
+  ${field('Tip document', sel('type', types, d.type, 'id="type"'))}
+  <div id="titleWrap">${field('Denumire', inp('title', d.title, 'placeholder="ex. Garanție baterie"'))}</div>
+  ${uploaderHTML()}
+  <div id="expWrap">${field('Data expirării', inp('expiry', d.expiry, 'type="date"'))}</div>
+  ${field('Număr / serie (opțional)', inp('number', d.number, 'autocomplete="off"'))}
+  ${d.ownerType === 'car' ? field('Cost (opțional)', inp('cost', d.cost, 'inputmode="decimal" placeholder="lei"'), 'Apare la cheltuieli (ex. prețul RCA sau al rovinietei).') : ''}
+  ${field('Note', `<textarea name="notes">${esc(d.notes || '')}</textarea>`)}
+  <div class="err" id="err"></div>
+  <button class="btn block" type="submit">Salvează</button>
+  ${id ? '<button class="btn danger block" type="button" id="del">Șterge documentul</button>' : ''}
+  </form></main>`;
+  return {html, after() {
+    bindUploader();
+    const sync = () => { const t = $('#type').value; $('#titleWrap').classList.toggle('hidden', t !== 'altul'); const def = (d.ownerType === 'car' ? CAR_DOCS : DRIVER_DOCS).find(x => x.k === t); $('#expWrap').classList.toggle('hidden', def && !def.exp); };
+    $('#type').onchange = sync; sync();
+    $('#f').onsubmit = async ev => {
+      ev.preventDefault(); const o = formData(ev.target);
+      const def = (d.ownerType === 'car' ? CAR_DOCS : DRIVER_DOCS).find(x => x.k === o.type);
+      const rec = Object.assign({}, d, {id: d.id || uid(), created: d.created || Date.now(), type: o.type, title: o.type === 'altul' ? o.title : '', expiry: def && def.exp ? (o.expiry || '') : '', number: o.number, cost: num(o.cost), notes: o.notes, fileIds: [...UP.ids]});
+      await DB.put('docs', rec); await loadAll(); await cleanupOrphanFiles(); toast('Salvat'); location.hash = '#/doc/' + rec.id;
+    };
+    const del = $('#del'); if (del) del.onclick = async () => {
+      if (!confirm(`Ștergi documentul ${docName(d)} și pozele lui? Nu se poate anula.`)) return;
+      await DB.del('docs', d.id); await loadAll(); await cleanupOrphanFiles(); toast('Șters'); location.hash = d.ownerType === 'car' ? '#/car/' + d.ownerId : '#/driver/' + d.ownerId;
+    };
+  }};
+}
+function entryForm(id, q) {
+  let e;
+  if (id) { e = S.entries.find(x => x.id === id); if (!e) return notFound(); }
+  else { if (!car(q.car)) return notFound(); e = {carId: q.car, kind: q.kind || 'fuel', date: todayISO(), full: true}; }
+  renderTabs('cars');
+  const c = car(e.carId); UP.ids = [...(e.fileIds || [])];
+  const titles = {fuel: 'Plin', service: 'Service', expense: 'Cheltuială'};
+  const tab = e.kind === 'service' ? 'service' : 'costs';
+  let f = field('Data', inp('date', e.date, 'type="date" required'));
+  if (e.kind === 'fuel') {
+    f += `<div class="grid2">${field('Litri', inp('liters', e.liters, 'inputmode="decimal" placeholder="40"'))}${field('Sumă (lei)', inp('amount', e.amount, 'inputmode="decimal" placeholder="300"'))}</div>`;
+    f += field('Kilometraj la bord', inp('km', e.km, 'inputmode="numeric" placeholder="' + esc(c.km ?? '') + '"'), 'Necesar pentru calculul consumului.');
+    f += `<label class="chk"><input type="checkbox" name="full" ${e.full ? 'checked' : ''}> Plin complet (rezervor plin)</label>`;
+  } else if (e.kind === 'service') {
+    f += field('Tip intervenție', sel('serviceType', SERVICE_TYPES, e.serviceType || SERVICE_TYPES[0]));
+    f += `<div class="grid2">${field('Kilometraj', inp('km', e.km, 'inputmode="numeric"'))}${field('Cost (lei)', inp('amount', e.amount, 'inputmode="decimal"'))}</div>`;
+    f += field('Service / mecanic', inp('workshop', e.workshop, 'autocomplete="off"'));
+    f += `<div class="grid2">${field('Următoarea la data', inp('nextDate', e.nextDate, 'type="date"'))}${field('sau la km', inp('nextKm', e.nextKm, 'inputmode="numeric" placeholder="ex. 95000"'))}</div>`;
+    f += `<div class="hint" style="margin-top:-8px">Dacă le completezi, intervenția apare la Termene când se apropie.</div>`;
+    f += uploaderHTML();
+  } else {
+    f += `<div class="grid2">${field('Categorie', sel('category', EXPENSE_CATS, e.category || EXPENSE_CATS[0]))}${field('Sumă (lei)', inp('amount', e.amount, 'inputmode="decimal"'))}</div>`;
+    f += field('Kilometraj (opțional)', inp('km', e.km, 'inputmode="numeric"'));
+    f += uploaderHTML();
+  }
+  f += field('Note', `<textarea name="notes">${esc(e.notes || '')}</textarea>`);
+  const html = header(id ? 'Editează ' + titles[e.kind].toLowerCase() : titles[e.kind] + ' nou' + (e.kind === 'expense' ? 'ă' : ''), {back: `#/car/${e.carId}?tab=${tab}`, sub: c.name}) + `<main><form class="f" id="f">${f}<div class="err" id="err"></div><button class="btn block" type="submit">Salvează</button>${id ? '<button class="btn danger block" type="button" id="del">Șterge</button>' : ''}</form></main>`;
+  return {html, after() {
+    if ($('#upCam')) bindUploader();
+    $('#f').onsubmit = async ev => {
+      ev.preventDefault(); const o = formData(ev.target);
+      if (!o.date) { $('#err').textContent = 'Alege data.'; return; }
+      const rec = Object.assign({}, e, {id: e.id || uid(), created: e.created || Date.now(), date: o.date, km: num(o.km), amount: num(o.amount), notes: o.notes, fileIds: [...UP.ids]});
+      if (e.kind === 'fuel') { rec.liters = num(o.liters); rec.full = !!o.full; }
+      if (e.kind === 'service') { rec.serviceType = o.serviceType; rec.workshop = o.workshop; rec.nextDate = o.nextDate || ''; rec.nextKm = num(o.nextKm); }
+      if (e.kind === 'expense') rec.category = o.category;
+      await DB.put('entries', rec);
+      if (rec.km != null && (c.km == null || rec.km > c.km)) { c.km = rec.km; await DB.put('cars', c); }
+      if (e.kind === 'service' && /Anvelope: montat (iarnă|vară)/.test(rec.serviceType)) { c.tires = /iarnă/.test(rec.serviceType) ? 'Iarnă' : 'Vară'; await DB.put('cars', c); }
+      await loadAll(); await cleanupOrphanFiles(); toast('Salvat'); location.hash = `#/car/${e.carId}?tab=${tab}`;
+    };
+    const del = $('#del'); if (del) del.onclick = async () => { if (!confirm('Ștergi înregistrarea? Nu se poate anula.')) return; await DB.del('entries', e.id); await loadAll(); await cleanupOrphanFiles(); toast('Șters'); location.hash = `#/car/${e.carId}?tab=${tab}`; };
+  }};
+}
+function carStats(carId, year) {
+  const ents = S.entries.filter(e => e.carId === carId && (!year || (e.date || '').startsWith(year)));
+  const docs = S.docs.filter(d => d.ownerType === 'car' && d.ownerId === carId && d.cost != null && (!year || String(new Date(d.created || 0).getFullYear()) === year));
+  const sum = arr => arr.reduce((s, x) => s + (x.amount || 0), 0);
+  const fuel = sum(ents.filter(e => e.kind === 'fuel')), service = sum(ents.filter(e => e.kind === 'service')), other = sum(ents.filter(e => e.kind === 'expense')) + docs.reduce((s, d) => s + (d.cost || 0), 0);
+  const kms = ents.map(e => e.km).filter(k => k != null);
+  const kmDriven = kms.length >= 2 ? Math.max(...kms) - Math.min(...kms) : null;
+  const fills = ents.filter(e => e.kind === 'fuel' && e.km != null && e.liters).sort((a, b) => a.km - b.km);
+  let cons = null;
+  const fulls = fills.filter(f => f.full);
+  if (fulls.length >= 2) {
+    const first = fulls[0], last = fulls[fulls.length - 1];
+    const liters = fills.filter(f => f.km > first.km && f.km <= last.km).reduce((s, f) => s + f.liters, 0);
+    if (last.km > first.km) cons = liters / (last.km - first.km) * 100;
+  }
+  const total = fuel + service + other;
+  return {fuel, service, other, total, kmDriven, cons, perKm: kmDriven ? total / kmDriven : null};
+}
+function viewCosts(q) {
+  renderTabs('costs');
+  const years = new Set([String(new Date().getFullYear())]); S.entries.forEach(e => e.date && years.add(e.date.slice(0, 4)));
+  const ys = [...years].sort().reverse(); const year = q.year && years.has(q.year) ? q.year : ys[0];
+  let html = header('Cheltuieli și rapoarte') + '<main>';
+  html += `<div class="chips">${ys.map(y => `<a class="chip ${y === year ? 'on' : ''}" href="#/costs?year=${y}" style="display:flex;align-items:center">${y}</a>`).join('')}</div>`;
+  if (!S.cars.length) return {html: html + '<div class="card"><div class="empty">Adaugă o mașină ca să vezi rapoartele.</div></div></main>'};
+  const stats = S.cars.map(c => ({c, s: carStats(c.id, year)}));
+  const grand = stats.reduce((t, x) => t + x.s.total, 0); const maxT = Math.max(1, ...stats.map(x => x.s.total));
+  html += `<div class="stats"><div class="stat"><div class="n">${fmtMoney(grand)}</div><div class="l">Total ${year}, toate mașinile</div></div><div class="stat"><div class="n">${fmtMoney(stats.reduce((t, x) => t + x.s.fuel, 0))}</div><div class="l">din care combustibil</div></div></div>`;
+  html += `<section><h2 class="sec">Pe mașini</h2><div class="card">${stats.map(({c, s}) => `<a class="row" href="#/car/${c.id}?tab=costs" style="flex-direction:column;align-items:stretch;gap:2px"><div style="display:flex;justify-content:space-between;gap:8px"><span class="t">${esc(c.name)}</span><span class="t">${fmtMoney(s.total)}</span></div><div class="bar"><i style="width:${Math.round(s.total / maxT * 100)}%"></i></div><div class="s">Combustibil ${fmtMoney(s.fuel)} · Service ${fmtMoney(s.service)} · Altele ${fmtMoney(s.other)}</div><div class="s">${s.kmDriven ? `${fmtKm(s.kmDriven)} parcurși · ${fmtNum(s.perKm, 2)} lei/km` : 'Km parcurși: adaugă kilometrajul la plinuri'}${s.cons != null ? ` · ${fmtNum(s.cons, 1)} l/100 km` : ''}</div></a>`).join('')}</div></section>`;
+  const recent = S.entries.filter(e => (e.date || '').startsWith(year)).sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 15);
+  html += `<section><h2 class="sec">Ultimele înregistrări</h2><div class="card">${recent.length ? recent.map(e => { const r = entryRow(e); const c = car(e.carId); return r.replace('<div class="s">', `<div class="s">${esc(c ? c.name : '')} · `); }).join('') : '<div class="empty">Nimic în acest an. Adaugă plinuri și cheltuieli din fișa fiecărei mașini.</div>'}</div></section>`;
+  html += '</main>';
+  return {html};
+}
+function viewControl(q) {
+  document.body.classList.add('dark');
+  renderTabs('home');
+  const cid = q.car && car(q.car) ? q.car : (S.meta.lastControlCar && car(S.meta.lastControlCar) ? S.meta.lastControlCar : (S.cars[0] || {}).id);
+  const c = car(cid);
+  const did = c && c.driverId && driver(c.driverId) ? c.driverId : (q.driver && driver(q.driver) ? q.driver : (S.drivers[0] || {}).id);
+  const p = driver(did);
+  if (cid && cid !== S.meta.lastControlCar) setMeta('lastControlCar', cid);
+  const findDoc = (ot, oid, type) => S.docs.filter(d => d.ownerType === ot && d.ownerId === oid && d.type === type).sort((a, b) => (b.expiry || '').localeCompare(a.expiry || ''))[0];
+  let html = header('Control rutier', {back: '#/', sub: 'Funcționează și fără semnal'}) + '<main>';
+  if (S.cars.length > 1) html += `<div class="chips">${S.cars.map(x => `<a class="chip ${x.id === cid ? 'on' : ''}" href="#/control?car=${x.id}" style="display:flex;align-items:center">${esc(x.name)}</a>`).join('')}</div>`;
+  const ci = p ? findDoc('driver', p.id, 'ci') : null;
+  html += `<div class="dcard"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="t">Carte de identitate${p ? ' · ' + esc(p.name) : ''}</div>${ci && ci.fileIds && ci.fileIds.length ? '<span class="pill ok">Suficientă la control</span>' : ''}</div>`;
+  if (ci && ci.fileIds && ci.fileIds.length) {
+    html += `<a class="idimg" href="#/view/${ci.id}/0" data-file="${ci.fileIds[0]}" data-alt="Buletin față">…</a><div style="display:flex;gap:8px"><a class="btn dk" style="flex:1" href="#/view/${ci.id}/0">Arată pe tot ecranul</a>${ci.fileIds.length > 1 ? `<a class="btn dkg" href="#/view/${ci.id}/1">Verso</a>` : ''}</div>`;
+  } else {
+    html += `<a class="idimg" href="${p ? `#/doc/new?owner=driver:${p.id}&type=ci` : '#/driver/new'}">${p ? 'Adaugă poza buletinului (față și verso)' : 'Adaugă-te mai întâi ca șofer, apoi poza buletinului'}</a>`;
+  }
+  html += '</div>';
+  const tile = (label, d, addHref) => {
+    if (!d) return `<a class="dtile missing" href="${addHref}"><div class="t">${label}</div><div class="s">Lipsește · adaugă</div></a>`;
+    const days = d.expiry ? daysUntil(d.expiry) : null; const st = statusOf(days);
+    const s = d.expiry ? (st === 'ok' ? `Valabil până ${fmtDate(d.expiry)}` : daysLabel(days)) : (d.number || ((d.fileIds || []).length ? 'Deschide' : 'fără poză'));
+    return `<a class="dtile" href="${(d.fileIds || []).length ? `#/view/${d.id}/0` : '#/doc/' + d.id}"><div class="t">${label}</div><div class="s ${st}">${esc(s)}</div></a>`;
+  };
+  if (c) {
+    html += `<div class="dgrid">
+      ${p ? tile('Permis', findDoc('driver', p.id, 'permis'), `#/doc/new?owner=driver:${p.id}&type=permis`) : `<a class="dtile missing" href="#/driver/new"><div class="t">Permis</div><div class="s">Adaugă șofer</div></a>`}
+      ${tile('Talon', findDoc('car', c.id, 'talon'), `#/doc/new?owner=car:${c.id}&type=talon`)}
+      ${tile('RCA', findDoc('car', c.id, 'rca'), `#/doc/new?owner=car:${c.id}&type=rca`)}
+      ${tile('ITP', findDoc('car', c.id, 'itp'), `#/doc/new?owner=car:${c.id}&type=itp`)}
+      ${tile('Rovinietă', findDoc('car', c.id, 'rovinieta'), `#/doc/new?owner=car:${c.id}&type=rovinieta`)}
+      ${tile('CIV', findDoc('car', c.id, 'civ'), `#/doc/new?owner=car:${c.id}&type=civ`)}
+    </div>`;
+  } else html += `<a class="dtile missing" href="#/car/new"><div class="t">Nicio mașină</div><div class="s">Adaugă o mașină</div></a>`;
+  html += `<p class="note">Din 20.12.2026 (Legea 230/2026), pentru permis, talon și buletin emise în România e suficientă o copie a buletinului, fizică sau electronică. Documentele emise în alt stat se prezintă tot în original. Ține telefonul încărcat sau păstrează și o copie pe hârtie a buletinului în mașină.</p></main>`;
+  return {html, after: () => hydrateImages()};
+}
+async function showViewer(docId, idx) {
+  const d = S.docs.find(x => x.id === docId); if (!d || !(d.fileIds || []).length) { location.hash = '#/'; return; }
+  const ids = d.fileIds; const i = Math.max(0, Math.min(ids.length - 1, Number(idx) || 0));
+  const u = await fileURL(ids[i]);
+  const ov = document.createElement('div'); ov.className = 'overlay'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', docName(d));
+  ov.innerHTML = `<div class="bar2"><button class="iconbtn" id="vx" aria-label="Închide">×</button><div class="ttl">${esc(docName(d))} · ${esc(ownerLabel(d))}</div><a class="iconbtn" href="#/doc/${d.id}" aria-label="Detalii" style="font-size:15px">i</a></div>
+  <div class="stage">${u ? (u.type === 'application/pdf' ? `<div style="text-align:center;color:#fff;padding:20px"><p>Document PDF</p><a class="btn" href="${u.url}" target="_blank" rel="noopener">Deschide PDF-ul</a></div>` : `<img src="${u.url}" alt="${esc(docName(d))}">`) : '<p style="color:#fff">Fișier lipsă</p>'}</div>
+  <div class="nav2">${ids.length > 1 ? `<button class="iconbtn" id="vp" aria-label="Anterioara" ${i === 0 ? 'disabled' : ''}>‹</button><span>${i + 1} / ${ids.length}</span><button class="iconbtn" id="vn" aria-label="Următoarea" ${i === ids.length - 1 ? 'disabled' : ''}>›</button>` : '<span></span>'}</div>`;
+  document.body.appendChild(ov);
+  const close = () => history.length > 1 ? history.back() : (location.hash = '#/');
+  $('#vx', ov).onclick = close;
+  const go = k => location.replace(`#/view/${d.id}/${k}`);
+  if ($('#vp', ov)) { $('#vp', ov).onclick = () => go(i - 1); $('#vn', ov).onclick = () => go(i + 1); }
+  let sx = null; const stage = $('.stage', ov);
+  stage.addEventListener('touchstart', ev => { sx = ev.touches.length === 1 ? ev.touches[0].clientX : null; }, {passive: true});
+  stage.addEventListener('touchend', ev => { if (sx == null || (window.visualViewport && visualViewport.scale > 1.05)) return; const dx = ev.changedTouches[0].clientX - sx; if (dx < -60 && i < ids.length - 1) go(i + 1); if (dx > 60 && i > 0) go(i - 1); sx = null; });
+}
+
+/* ---------- setări, PIN, Face ID, backup ---------- */
+function viewSettings() {
+  renderTabs('settings');
+  const pinOn = !!S.meta.pinHash; const bioOn = !!S.meta.credId;
+  const bioAvail = !!window.PublicKeyCredential;
+  const lb = S.meta.lastBackup ? new Date(S.meta.lastBackup).toLocaleDateString('ro-RO') : 'niciodată';
+  let html = header('Setări') + '<main>';
+  html += `<section><h2 class="sec">Securitate</h2><div class="card pad" style="display:flex;flex-direction:column;gap:10px">
+    <div class="small">${pinOn ? 'Aplicația cere PIN la deschidere și după 1 minut în fundal.' : 'Fără PIN, oricine are telefonul deblocat poate vedea documentele.'} PIN-ul ascunde aplicația, dar nu criptează datele de pe telefon; protecția principală rămâne codul iPhone-ului.</div>
+    <button class="btn block" id="pinSet">${pinOn ? 'Schimbă PIN-ul' : 'Setează PIN'}</button>
+    ${pinOn ? `<button class="btn ghost block" id="pinOff">Dezactivează PIN-ul</button>` : ''}
+    ${pinOn && bioAvail ? `<button class="btn sec block" id="bio">${bioOn ? 'Dezactivează Face ID' : 'Activează Face ID / Touch ID'}</button>` : ''}
+  </div></section>`;
+  html += `<section><h2 class="sec">Backup</h2><div class="card pad" style="display:flex;flex-direction:column;gap:10px">
+    <div class="small">Ultimul backup: <b>${esc(lb)}</b>. Fișierul conține toate datele și pozele. Salvează-l în iCloud Drive, Fișiere sau Google Drive.</div>
+    <div class="fld"><label for="bpw">Parolă pentru backup (opțional, recomandat)</label><input id="bpw" type="password" autocomplete="new-password" placeholder="Fără parolă, fișierul poate fi citit de oricine"></div>
+    <button class="btn block" id="exp">Exportă backup</button>
+    <button class="btn ghost block" id="imp">Restaurează din backup</button>
+  </div></section>`;
+  html += `<section><h2 class="sec">Calendar</h2><div class="card pad" style="display:flex;flex-direction:column;gap:10px"><div class="small">Adaugă toate datele de expirare viitoare în Calendarul iPhone, cu alarme la 30 de zile, 7 zile și o zi înainte. Dacă le adaugi de două ori, vor apărea dublate.</div><button class="btn sec block" id="calAll">Adaugă toate termenele în Calendar</button></div></section>`;
+  html += `<section><h2 class="sec">Altele</h2><div class="card pad" style="display:flex;flex-direction:column;gap:10px"><div class="small" id="persist">Stocare: se verifică…</div><button class="btn danger block" id="wipe">Șterge toate datele</button><div class="small">Garajul meu ${APP_VERSION} · datele stau doar pe acest telefon.</div></div></section>`;
+  html += '</main>';
+  return {html, after() {
+    $('#pinSet').onclick = setPinFlow;
+    if ($('#pinOff')) $('#pinOff').onclick = async () => { if (!(await verifyPinPrompt())) return; await setMeta('pinHash', null); await setMeta('pinSalt', null); await setMeta('credId', null); toast('PIN dezactivat'); render(); };
+    if ($('#bio')) $('#bio').onclick = async () => { if (S.meta.credId) { await setMeta('credId', null); toast('Face ID dezactivat'); render(); } else await enableBio(); };
+    $('#exp').onclick = () => exportBackup($('#bpw').value);
+    $('#imp').onclick = importBackup;
+    $('#calAll').onclick = () => {
+      const ev = S.docs.filter(d => d.expiry && daysUntil(d.expiry) >= 0 && (d.ownerType === 'car' ? car(d.ownerId) : driver(d.ownerId))).map(d => icsEvent(`${docName(d)} expiră – ${ownerLabel(d)}`, d.expiry, 'Adăugat din Garajul meu'));
+      S.entries.filter(e => e.kind === 'service' && e.nextDate && daysUntil(e.nextDate) >= 0 && car(e.carId)).forEach(e => ev.push(icsEvent(`${e.serviceType} – ${car(e.carId).name}`, e.nextDate, 'Adăugat din Garajul meu')));
+      if (!ev.length) { toast('Nu există termene viitoare'); return; }
+      openICS(ev, 'termene-garajul-meu.ics');
+    };
+    $('#wipe').onclick = async () => {
+      if (!confirm('Ștergi TOATE mașinile, documentele, pozele și cheltuielile de pe acest telefon? Nu se poate anula. Fă întâi un backup dacă nu ești sigur.')) return;
+      if (!confirm('Ultima confirmare: ștergi tot?')) return;
+      for (const s of STORES) await DB.clear(s); await loadAll(); toast('Toate datele au fost șterse'); location.hash = '#/';
+    };
+    if (navigator.storage && navigator.storage.persisted) navigator.storage.persisted().then(p => { $('#persist').textContent = p ? 'Stocare: permanentă (iPhone nu o șterge automat).' : 'Stocare: standard. Instalează aplicația pe ecranul principal și fă backup regulat.'; }); else $('#persist').textContent = 'Stocare: standard.';
+  }};
+}
+function sheet(inner) {
+  return new Promise(res => {
+    const el = document.createElement('div'); el.className = 'sheet'; el.innerHTML = `<div class="in" role="dialog">${inner}</div>`;
+    document.body.appendChild(el);
+    const done = v => { el.remove(); res(v); };
+    el.addEventListener('click', ev => { if (ev.target === el) done(null); });
+    const f = $('form', el); const first = $('input', el); if (first) setTimeout(() => first.focus(), 50);
+    if (f) f.onsubmit = ev => { ev.preventDefault(); done(formData(f)); };
+    const c = $('[data-cancel]', el); if (c) c.onclick = () => done(null);
+  });
+}
+async function setPinFlow() {
+  if (S.meta.pinHash && !(await verifyPinPrompt())) return;
+  const r = await sheet(`<h3>PIN nou</h3><p>4–8 cifre. Dacă îl uiți, poți intra doar ștergând datele aplicației, așa că ține un backup.</p><form class="f"><div class="fld"><label for="p1">PIN</label><input id="p1" name="p1" type="password" inputmode="numeric" pattern="[0-9]{4,8}" required autocomplete="new-password"></div><div class="fld"><label for="p2">Repetă PIN-ul</label><input id="p2" name="p2" type="password" inputmode="numeric" pattern="[0-9]{4,8}" required autocomplete="new-password"></div><button class="btn block">Salvează</button><button type="button" class="btn ghost block" data-cancel>Renunță</button></form>`);
+  if (!r) return;
+  if (r.p1 !== r.p2 || !/^\d{4,8}$/.test(r.p1)) { toast('PIN-urile nu coincid sau nu au 4–8 cifre'); return; }
+  const salt = uid(); await setMeta('pinSalt', salt); await setMeta('pinHash', await sha256(salt + r.p1)); toast('PIN salvat'); render();
+}
+async function checkPin(pin) { return S.meta.pinHash && (await sha256(S.meta.pinSalt + pin)) === S.meta.pinHash; }
+async function verifyPinPrompt() {
+  const r = await sheet(`<h3>Confirmă PIN-ul actual</h3><form class="f"><div class="fld"><label for="pc">PIN</label><input id="pc" name="pc" type="password" inputmode="numeric" required autocomplete="current-password"></div><button class="btn block">Continuă</button><button type="button" class="btn ghost block" data-cancel>Renunță</button></form>`);
+  if (!r) return false; if (await checkPin(r.pc)) return true; toast('PIN greșit'); return false;
+}
+async function enableBio() {
+  try {
+    const cred = await navigator.credentials.create({publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)), rp: {name: 'Garajul meu', id: location.hostname},
+      user: {id: crypto.getRandomValues(new Uint8Array(16)), name: 'garajul-meu', displayName: 'Garajul meu'},
+      pubKeyCredParams: [{type: 'public-key', alg: -7}, {type: 'public-key', alg: -257}],
+      authenticatorSelection: {authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged'}, timeout: 60000, attestation: 'none'}});
+    await setMeta('credId', b64.from(cred.rawId)); toast('Face ID activat'); render();
+  } catch (e) { toast('Face ID nu a putut fi activat pe acest dispozitiv'); }
+}
+async function bioUnlock() {
+  try {
+    await navigator.credentials.get({publicKey: {challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: location.hostname, allowCredentials: [{type: 'public-key', id: b64.to(S.meta.credId)}], userVerification: 'required', timeout: 60000}});
+    return true;
+  } catch (e) { return false; }
+}
+let locked = false, hiddenAt = null;
+function showLock() {
+  if (!S.meta.pinHash || $('#lock')) return; locked = true;
+  const el = document.createElement('div'); el.id = 'lock';
+  el.innerHTML = `<h2>Garajul meu</h2><form id="lf" style="display:flex;flex-direction:column;align-items:center;gap:12px"><label for="lp" style="font-size:15px">Introdu PIN-ul</label><input id="lp" type="password" inputmode="numeric" autocomplete="current-password"><div class="err" id="le"></div><button class="btn">Deblochează</button>${S.meta.credId ? '<button type="button" class="btn sec" id="lb">Folosește Face ID</button>' : ''}</form>`;
+  document.body.appendChild(el);
+  const unlock = () => { el.remove(); locked = false; };
+  $('#lf').onsubmit = async ev => { ev.preventDefault(); if (await checkPin($('#lp').value)) unlock(); else { $('#le').textContent = 'PIN greșit'; $('#lp').value = ''; } };
+  if ($('#lb')) $('#lb').onclick = async () => { if (await bioUnlock()) unlock(); };
+  if (!S.meta.credId) setTimeout(() => $('#lp') && $('#lp').focus(), 100);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+  else if (hiddenAt && Date.now() - hiddenAt > 60000) showLock();
+});
+async function encryptJSON(text, password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({name: 'PBKDF2', salt, iterations: 250000, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, false, ['encrypt']);
+  const ct = await crypto.subtle.encrypt({name: 'AES-GCM', iv}, key, new TextEncoder().encode(text));
+  return {app: 'garajul-meu', encrypted: true, v: 1, salt: b64.from(salt), iv: b64.from(iv), data: b64.from(ct)};
+}
+async function decryptJSON(obj, password) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({name: 'PBKDF2', salt: b64.to(obj.salt), iterations: 250000, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, false, ['decrypt']);
+  const pt = await crypto.subtle.decrypt({name: 'AES-GCM', iv: b64.to(obj.iv)}, key, b64.to(obj.data));
+  return new TextDecoder().decode(pt);
+}
+async function exportBackup(password) {
+  toast('Se pregătește backup-ul…');
+  const files = [];
+  for (const f of await DB.all('files')) files.push({id: f.id, type: f.type, name: f.name, data: b64.from(await f.blob.arrayBuffer())});
+  const meta = {}; ['hideInstall', 'lastControlCar'].forEach(k => { if (S.meta[k] != null) meta[k] = S.meta[k]; });
+  const payload = JSON.stringify({app: 'garajul-meu', v: 1, exportedAt: new Date().toISOString(), cars: S.cars, drivers: S.drivers, docs: S.docs, entries: S.entries, meta, files});
+  const out = password ? JSON.stringify(await encryptJSON(payload, password)) : payload;
+  const name = `garajul-meu-backup-${todayISO()}.json`;
+  const file = new File([out], name, {type: 'application/json'});
+  let ok = false;
+  if (navigator.canShare && navigator.canShare({files: [file]})) {
+    try { await navigator.share({files: [file], title: name}); ok = true; } catch (e) { if (e && e.name === 'AbortError') { toast('Backup anulat'); return; } }
+  }
+  if (!ok) { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove(); ok = true; }
+  await setMeta('lastBackup', Date.now()); toast('Backup gata. Alege „Salvează în Fișiere” sau Google Drive.'); render();
+}
+async function importBackup() {
+  const inp = $('#pickBackup'); inp.value = '';
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0]; if (!f) return;
+    let obj; try { obj = JSON.parse(await f.text()); } catch (e) { toast('Fișierul nu este un backup valid'); return; }
+    if (!obj || obj.app !== 'garajul-meu') { toast('Fișierul nu este un backup Garajul meu'); return; }
+    if (obj.encrypted) {
+      const r = await sheet(`<h3>Backup protejat cu parolă</h3><form class="f"><div class="fld"><label for="bp">Parola backup-ului</label><input id="bp" name="bp" type="password" required autocomplete="current-password"></div><button class="btn block">Deschide</button><button type="button" class="btn ghost block" data-cancel>Renunță</button></form>`);
+      if (!r) return;
+      try { obj = JSON.parse(await decryptJSON(obj, r.bp)); } catch (e) { toast('Parolă greșită'); return; }
+    }
+    if (!confirm(`Restaurezi backup-ul din ${obj.exportedAt ? new Date(obj.exportedAt).toLocaleDateString('ro-RO') : '?'} (${(obj.cars || []).length} mașini)? Datele actuale de pe telefon vor fi înlocuite.`)) return;
+    const keep = {pinHash: S.meta.pinHash, pinSalt: S.meta.pinSalt, credId: S.meta.credId};
+    for (const s of STORES) await DB.clear(s);
+    for (const s of ['cars', 'drivers', 'docs', 'entries']) for (const x of obj[s] || []) await DB.put(s, x);
+    for (const x of obj.files || []) await DB.put('files', {id: x.id, type: x.type, name: x.name, blob: new Blob([b64.to(x.data)], {type: x.type})});
+    for (const [k, v] of Object.entries(Object.assign({}, obj.meta || {}, keep))) if (v != null) await DB.put('meta', {id: k, value: v});
+    await DB.put('meta', {id: 'lastBackup', value: Date.now()});
+    urlCache.clear(); await loadAll(); toast('Backup restaurat'); location.hash = '#/';
+  };
+  inp.click();
+}
+function notFound() { renderTabs(''); return {html: header('Negăsit', {back: '#/'}) + '<main><div class="card"><div class="empty">Elementul nu mai există.</div></div></main>'}; }
+
+/* ---------- router ---------- */
+function parseHash() {
+  const h = location.hash.replace(/^#\/?/, ''); const [path, qs] = h.split('?');
+  const q = {}; new URLSearchParams(qs || '').forEach((v, k) => q[k] = v);
+  return {parts: path.split('/').filter(Boolean), q};
+}
+async function render() {
+  $$('.overlay').forEach(x => x.remove());
+  document.body.classList.remove('dark');
+  const {parts: p, q} = parseHash();
+  if (p[0] === 'view') { await showViewer(p[1], p[2]); return; }
+  let v;
+  if (!p.length) v = viewHome();
+  else if (p[0] === 'control') v = viewControl(q);
+  else if (p[0] === 'cars') v = viewCars();
+  else if (p[0] === 'car' && p[1] === 'new') v = carForm(null);
+  else if (p[0] === 'car' && p[2] === 'edit') v = carForm(p[1]);
+  else if (p[0] === 'car') v = viewCar(p[1], q);
+  else if (p[0] === 'drivers') v = viewDrivers();
+  else if (p[0] === 'driver' && p[1] === 'new') v = driverForm(null);
+  else if (p[0] === 'driver' && p[2] === 'edit') v = driverForm(p[1]);
+  else if (p[0] === 'driver') v = viewDriver(p[1]);
+  else if (p[0] === 'doc' && p[1] === 'new') v = docForm(null, q);
+  else if (p[0] === 'doc' && p[2] === 'edit') v = docForm(p[1], q);
+  else if (p[0] === 'doc') v = viewDoc(p[1]);
+  else if (p[0] === 'entry' && p[1] === 'new') v = entryForm(null, q);
+  else if (p[0] === 'entry') v = entryForm(p[1], q);
+  else if (p[0] === 'costs') v = viewCosts(q);
+  else if (p[0] === 'settings') v = viewSettings();
+  else v = notFound();
+  const app = $('#app');
+  const sameView = render._last === location.hash.split('?')[0];
+  app.innerHTML = v.html;
+  if (!sameView) window.scrollTo(0, 0);
+  render._last = location.hash.split('?')[0];
+  if (v.after) v.after();
+}
+window.addEventListener('hashchange', render);
+
+(async function start() {
+  try {
+    await DB.open(); await loadAll();
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    cleanupOrphanFiles().catch(() => {});
+    render(); showLock();
+  } catch (e) {
+    $('#app').innerHTML = `<main style="padding-top:60px"><div class="banner warn"><b>Nu pot deschide baza de date.</b> Dacă folosești navigarea privată în Safari, deschide aplicația normal. (${esc(e && e.message)})</div></main>`;
+  }
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
