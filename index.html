@@ -147,7 +147,7 @@ body.dark .chip.on{background:#F8FAFC;color:#0F172A;border-color:#F8FAFC}
 <script>
 'use strict';
 /* ---------- utilitare ---------- */
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -278,6 +278,175 @@ function pickFiles(camera) {
   });
 }
 
+/* ---------- citire automată din poze (OCR, direct pe telefon) ---------- */
+let ocrWorkerP = null;
+function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Nu pot încărca ' + src)); document.head.appendChild(s); }); }
+let ocrProgress = () => {};
+function getOCR() {
+  if (!ocrWorkerP) ocrWorkerP = (async () => {
+    if (!window.Tesseract) await loadScript('tesseract.min.js');
+    const base = new URL('./', location.href).href;
+    return Tesseract.createWorker('ron', 1, {
+      workerPath: base + 'worker.min.js', corePath: base, langPath: base, gzip: true, workerBlobURL: false,
+      logger: m => { if (m && typeof m.progress === 'number') ocrProgress(m); }
+    });
+  })().catch(e => { ocrWorkerP = null; throw e; });
+  return ocrWorkerP;
+}
+async function rotateBlob(blob, deg) {
+  const img = await loadImage(blob); const c = document.createElement('canvas');
+  const sw = deg % 180 !== 0; c.width = sw ? img.naturalHeight : img.naturalWidth; c.height = sw ? img.naturalWidth : img.naturalHeight;
+  const g = c.getContext('2d'); g.translate(c.width / 2, c.height / 2); g.rotate(deg * Math.PI / 180); g.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+}
+const deacc = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[ŞȘ]/g, 'S').replace(/[ŢȚ]/g, 'T').replace(/[şș]/g, 's').replace(/[ţț]/g, 't');
+function titleCase(s) { return String(s || '').toLowerCase().replace(/(^|[\s\-])([a-zăâîșțşţ])/g, (m, a, b) => a + b.toUpperCase()).trim(); }
+function validISO(y, m, d) { if (m < 1 || m > 12 || d < 1 || d > 31 || y < 1950 || y > 2100) return null; return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; }
+function findDates(T) {
+  const out = []; const re = /(\d{1,2})\s?[.\/\-]\s?(\d{1,2})\s?[.\/\-]\s?(\d{4}|\d{2})(?!\d)/g; let m;
+  while ((m = re.exec(T))) { let y = Number(m[3]); if (m[3].length === 2) y += y <= 60 ? 2000 : 1900; const iso = validISO(y, Number(m[2]), Number(m[1])); if (iso) out.push(iso); }
+  return out;
+}
+const latest = ds => ds.length ? ds.slice().sort().pop() : null;
+function detectDocType(U) {
+  const rules = [
+    ['civ', /IDENTITATE A VEHICULULUI|CARTEA DE IDENTITATE A VEH/],
+    ['ci', /CARTE DE IDENTITATE|IDENTITY CARD|CARTE D.IDENTITE|I[DO0]ROU/],
+    ['permis', /PERMIS DE CONDUCERE|DRIVING LICEN|PERMIS DE CONDUIRE/],
+    ['talon', /CERTIFICAT(UL)? DE [IÎ]NMATRICULARE|REGISTRATION CERTIFICATE/],
+    ['rovinieta', /ROVINIET|CNAIR|TARIF DE UTILIZARE/],
+    ['casco', /CASCO/],
+    ['rca', /\bRCA\b|RASPUNDERE CIVILA|ASIGURARE OBLIGATORIE|ASIGURAREA OBLIGATORIE|CARTE VERDE|GREEN CARD/],
+    ['itp', /INSPECTI[AE] TEHNICA|INSPECTIEI TEHNICE|\bITP\b|REGISTRUL AUTO/],
+    ['impozit', /IMPOZIT|TAXA ASUPRA MIJLOACELOR/],
+    ['extinctor', /EXTINCTOR/],
+    ['trusa', /TRUSA MEDICALA|TRUSA DE PRIM/],
+    ['medical', /AVIZ MEDICAL|FISA MEDICALA|ATESTAT/]
+  ];
+  for (const [k, re] of rules) if (re.test(U)) return k;
+  return null;
+}
+function parseMRZ(raw) {
+  const lines = raw.split('\n').map(l => l.replace(/\s/g, '').toUpperCase()).filter(l => l.length >= 20 && ((l.match(/[<«]/g) || []).length >= 2));
+  const r = {};
+  for (const l0 of lines) {
+    const l = l0.replace(/«/g, '<');
+    const m = l.match(/I[DO0][RP]?OU([A-Z<]{4,})/);
+    if (m && !r.name) {
+      const parts = m[1].split(/<{2,}/).filter(Boolean);
+      const sur = (parts[0] || '').replace(/</g, ' ').trim(), giv = (parts[1] || '').replace(/</g, ' ').trim();
+      if (sur.length >= 2) r.name = titleCase((giv ? giv + ' ' : '') + sur);
+    }
+    const d = l.replace(/O/g, '0').replace(/[IL]/g, '1').replace(/S/g, '5').replace(/B/g, '8').replace(/Z/g, '2').replace(/G/g, '6');
+    let e = d.match(/R0U(\d{6})\d([MF<])(\d{6})/) || d.match(/(\d{6})\d([MF<])(\d{6})\dR0U/);
+    if (e && !r.expiry) { const s = e[3]; r.expiry = validISO(2000 + Number(s.slice(0, 2)), Number(s.slice(2, 4)), Number(s.slice(4, 6))); }
+  }
+  return r;
+}
+function nextLineAfter(lines, re) {
+  const i = lines.findIndex(l => re.test(deacc(l).toUpperCase()));
+  if (i < 0) return null;
+  for (let j = i + 1; j < Math.min(lines.length, i + 3); j++) { const v = lines[j].trim(); if (/^[A-ZĂÂÎȘȚŞŢ][A-ZĂÂÎȘȚŞŢ\- ]{1,40}$/.test(v)) return v; }
+  return null;
+}
+const COUNTY = 'B|AB|AR|AG|BC|BH|BN|BT|BV|BR|BZ|CS|CL|CJ|CT|CV|DB|DJ|GL|GR|GJ|HR|HD|IL|IS|IF|MM|MH|MS|NT|OT|PH|SM|SJ|SB|SV|TR|TM|TL|VS|VL|VN';
+const MAKES = ['ALFA ROMEO','AUDI','BMW','BYD','CHEVROLET','CITROEN','CUPRA','DACIA','DAEWOO','DS','FIAT','FORD','HONDA','HYUNDAI','JAGUAR','JEEP','KIA','LADA','LAND ROVER','LEXUS','MAZDA','MERCEDES-BENZ','MERCEDES BENZ','MERCEDES','MG','MINI','MITSUBISHI','NISSAN','OPEL','PEUGEOT','PORSCHE','RENAULT','SEAT','SKODA','SMART','SSANGYONG','SUBARU','SUZUKI','TESLA','TOYOTA','VOLKSWAGEN','VW','VOLVO'];
+function parseCarText(raw) {
+  const U = deacc(raw).toUpperCase(); const r = {};
+  const pm = U.match(new RegExp(`\\b(${COUNTY})\\s?[-\\s]?\\s?(\\d{2,3})\\s?[-\\s]?\\s?([A-Z]{3})\\b`));
+  if (pm) r.plate = `${pm[1]} ${pm[2]} ${pm[3]}`;
+  let bestVin = null, bestDigits = 0;
+  for (const line of U.split('\n')) {
+    const orig = line.replace(/[\s\-.]/g, ''); const z = orig.replace(/[OQ]/g, '0').replace(/I/g, '1');
+    const re = /[A-HJ-NPR-Z0-9]{17}/g; let m;
+    while ((m = re.exec(z))) {
+      const realDigits = (orig.substr(m.index, 17).match(/\d/g) || []).length;
+      if (realDigits >= 4 && /[A-Z]/.test(m[0]) && realDigits > bestDigits) { bestVin = m[0]; bestDigits = realDigits; }
+    }
+  }
+  if (bestVin) r.vin = bestVin;
+  for (const mk of MAKES) {
+    const re = new RegExp(`\\b${mk.replace(/[-\s]/g, '[-\\s]?')}\\b\\s*([A-Z0-9][A-Z0-9\\-]{0,12}(?:\\s[A-Z0-9][A-Z0-9\\-]{0,8})?)?`);
+    const m = U.match(re);
+    if (m) {
+      let make = mk === 'VW' ? 'Volkswagen' : mk.startsWith('MERCEDES') ? 'Mercedes-Benz' : titleCase(mk);
+      if (['BMW', 'MG', 'DS', 'BYD'].includes(mk)) make = mk;
+      const d3 = U.match(/D\s?\.?\s?3\s?[.:]?\s*([A-Z0-9][A-Z0-9 \-]{1,20})/);
+      let model = d3 ? d3[1] : (m[1] || '');
+      model = model.replace(/\b(D|E|F|G|J|K|P|S|V)\s?\.?\s?\d.*$/, '').replace(/\s+/g, ' ').trim();
+      if (model && !/^\d+$/.test(model)) model = /^[A-Z]{1,3}\d*$/.test(model) ? model : titleCase(model); else model = '';
+      r.name = (make + ' ' + model).trim(); break;
+    }
+  }
+  const ds = findDates(U); if (ds.length) r.year = ds.slice().sort()[0].slice(0, 4);
+  if (/ELECTRIC/.test(U) && /BENZINA|PETROL|MOTORINA|DIESEL/.test(U)) r.fuel = 'Hibrid';
+  else if (/ELECTRIC/.test(U)) r.fuel = 'Electric';
+  else if (/MOTORINA|DIESEL/.test(U)) r.fuel = 'Motorină';
+  else if (/\bGPL\b|\bLPG\b/.test(U)) r.fuel = 'GPL';
+  else if (/BENZINA|PETROL/.test(U)) r.fuel = 'Benzină';
+  return r;
+}
+function parsePersonText(raw, type) {
+  const U = deacc(raw).toUpperCase(); const lines = raw.split('\n').map(l => l.trim()).filter(Boolean); const r = {};
+  if (type === 'ci') {
+    Object.assign(r, parseMRZ(raw));
+    if (!r.name) {
+      const sur = nextLineAfter(lines, /\bNUME\b|LAST NAME|NOM\b/), giv = nextLineAfter(lines, /PRENUME|FIRST NAME|PRENOM/);
+      if (sur) r.name = titleCase((giv ? giv + ' ' : '') + sur);
+    }
+    const sn = U.match(/SERIA\s*([A-Z]{2})\s*N[RT]\.?\s*(\d{6})/); if (sn) r.number = `${sn[1]} ${sn[2]}`;
+  }
+  if (type === 'permis') {
+    const s1 = raw.match(/(?:^|\n)\s*1\s*[.,]\s*([A-ZĂÂÎȘȚŞŢ][A-ZĂÂÎȘȚŞŢ\- ]{1,40})/), s2 = raw.match(/(?:^|\n)\s*2\s*[.,]\s*([A-ZĂÂÎȘȚŞŢ][A-ZĂÂÎȘȚŞŢ\- ]{1,40})/);
+    if (s1) r.name = titleCase(((s2 ? s2[1] + ' ' : '') + s1[1]).trim());
+    const e = U.match(/4\s*[B8]\s*[.,]?\s*(\d{1,2}\s?[.\/\-]\s?\d{1,2}\s?[.\/\-]\s?\d{2,4})/); if (e) r.expiry = findDates(e[1])[0];
+  }
+  return r;
+}
+/* Citește o poză. kind: 'doc' | 'car' | 'ci'. Întoarce câmpurile găsite. */
+async function readDocument(blob, kind, ownerType, onStatus) {
+  const w = await getOCR();
+  const tries = [0, 90, 270];
+  let best = {fields: {}, score: -1, text: ''};
+  for (const deg of tries) {
+    onStatus(deg ? 'Încerc și cu poza rotită…' : 'Citesc textul din poză…');
+    const src = deg ? await rotateBlob(blob, deg) : blob;
+    const {data} = await w.recognize(src);
+    const text = data.text || ''; const U = deacc(text).toUpperCase();
+    let f = {};
+    if (kind === 'car') f = parseCarText(text);
+    else if (kind === 'ci') { f = parsePersonText(text, 'ci'); if (!f.expiry) { const ds = findDates(U).filter(d => d >= todayISO().slice(0, 4) && d <= String(new Date().getFullYear() + 15)); if (ds.length) f.expiry = latest(ds); } }
+    else {
+      const t = detectDocType(U); const allowed = (ownerType === 'driver' ? DRIVER_DOCS : CAR_DOCS).map(x => x.k);
+      if (t && allowed.includes(t)) f.type = t;
+      if (f.type === 'ci' || f.type === 'permis') Object.assign(f, parsePersonText(text, f.type));
+      if (!f.expiry && f.type !== 'talon' && f.type !== 'civ') { const ds = findDates(U).filter(d => d <= String(new Date().getFullYear() + 15)); f.expiry = latest(ds); }
+      if (!f.expiry) delete f.expiry;
+    }
+    const score = Object.keys(f).filter(k => f[k]).length + (kind === 'car' && f.plate ? 1 : 0) + (kind === 'ci' && f.name ? 1 : 0);
+    if (score > best.score) best = {fields: f, score, text};
+    if ((kind === 'car' && (f.plate || f.vin)) || (kind === 'ci' && (f.name || f.expiry)) || (kind === 'doc' && f.type)) break;
+  }
+  return best.fields;
+}
+function ocrBoxHTML(label) { return `<div class="banner info hidden" id="ocrBox" aria-live="polite"></div>${label ? `<button type="button" class="btn ghost block hidden" id="ocrRun">${esc(label)}</button>` : ''}`; }
+function ocrShow(html, cls = 'info') { const b = $('#ocrBox'); if (!b) return; b.className = 'banner ' + cls; b.innerHTML = html; }
+async function runOCR(kind, ownerType, apply) {
+  const first = UP.ids[0]; if (!first) return;
+  const f = await DB.get('files', first); if (!f || f.type === 'application/pdf') { ocrShow('Citirea automată merge doar din poze, nu din PDF.', 'warn'); return; }
+  ocrProgress = m => { if (m.status === 'recognizing text') ocrShow(`<b>Citesc documentul…</b> ${Math.round(m.progress * 100)}%`); else if (/load/.test(m.status)) ocrShow('<b>Pregătesc citirea automată…</b> Prima dată durează mai mult.'); };
+  ocrShow('<b>Citesc documentul…</b> Durează câteva secunde.');
+  try {
+    const fields = await readDocument(f.blob, kind, ownerType, s => ocrShow(`<b>${esc(s)}</b>`));
+    const done = apply(fields);
+    if (done.length) ocrShow(`<b>Am completat automat:</b> ${esc(done.join(', '))}. Verifică datele înainte să salvezi.`, 'info');
+    else ocrShow('<b>Nu am găsit date în poză.</b> Completează manual sau încearcă o poză mai clară: documentul întreg, drept, bine luminat, fără reflexii.', 'warn');
+  } catch (e) {
+    ocrShow('<b>Citirea automată nu a pornit.</b> Prima folosire are nevoie de internet, ca să se descarce motorul de citire (aprox. 6 MB). Datele le poți completa și manual.', 'warn');
+  }
+}
+function setField(name, val) { const el = document.querySelector(`[name="${name}"]`); if (!el || val == null || val === '') return false; el.value = val; el.dispatchEvent(new Event('change')); el.style.borderColor = '#1E3A8A'; return true; }
+
 /* ---------- termene ---------- */
 function deadlines() {
   const out = [];
@@ -351,22 +520,25 @@ function formData(form) { const o = {}; new FormData(form).forEach((v, k) => o[k
 
 /* uploader de poze folosit în formulare */
 const UP = {ids: []};
-function uploaderHTML() {
-  return `<div class="fld"><label>Poze / PDF</label><div class="files" id="upFiles"></div><div class="grid2"><button type="button" class="btn" id="upCam">Fă o poză</button><button type="button" class="btn sec" id="upAny">Galerie / Fișiere</button></div><div class="hint">Pozele se micșorează automat ca să nu ocupe mult spațiu.</div></div>`;
+function uploaderHTML(label = 'Poze / PDF') {
+  return `<div class="fld"><label>${esc(label)}</label><div class="files" id="upFiles"></div><div class="grid2"><button type="button" class="btn" id="upCam">Fă o poză</button><button type="button" class="btn sec" id="upAny">Galerie / Fișiere</button></div><div class="hint">Pozele se micșorează automat ca să nu ocupe mult spațiu.</div></div>`;
 }
 async function refreshUploader() {
   const box = $('#upFiles'); if (!box) return;
+  const r = $('#ocrRun'); if (r) r.classList.toggle('hidden', !UP.ids.length);
   box.innerHTML = UP.ids.map(id => `<div class="f1"><span data-file="${id}"></span><button type="button" aria-label="Șterge poza" data-rm="${id}">×</button></div>`).join('');
   $$('.f1 [data-file]', box).forEach(s => { s.style.cssText = 'width:100%;height:100%;display:flex;align-items:center;justify-content:center'; });
   await hydrateImages(box);
   $$('[data-rm]', box).forEach(b => b.onclick = () => { UP.ids = UP.ids.filter(x => x !== b.dataset.rm); refreshUploader(); });
 }
-function bindUploader() {
+function bindUploader(onAdded) {
   const add = async camera => {
     const files = await pickFiles(camera); if (!files.length) return;
     toast('Se procesează…');
+    const before = UP.ids.length;
     for (const f of files) { try { const rec = await processFile(f); await DB.put('files', rec); UP.ids.push(rec.id); } catch (e) { toast('Nu am putut citi fișierul: ' + f.name); } }
-    refreshUploader();
+    await refreshUploader();
+    if (onAdded && before === 0 && UP.ids.length) onAdded();
   };
   $('#upCam').onclick = () => add(true); $('#upAny').onclick = () => add(false);
   refreshUploader();
@@ -445,10 +617,13 @@ function carForm(id) {
   renderTabs('cars');
   const c = id ? car(id) : {}; if (id && !c) return notFound();
   const drv = [['', '— niciunul —'], ...S.drivers.map(d => [d.id, d.name])];
+  UP.ids = [];
+  const talonCard = id ? '' : `<div class="card pad" style="display:flex;flex-direction:column;gap:10px"><div style="font-weight:600">Completează automat din talon</div><div class="small">Fotografiază talonul și completez eu numărul, marca, modelul, seria de șasiu, anul și combustibilul. Poza se salvează la documentele mașinii.</div>${uploaderHTML('Poză talon')}${ocrBoxHTML('Citește din nou talonul')}</div>`;
   let html = header(id ? 'Editează mașina' : 'Mașină nouă', {back: id ? '#/car/' + id : '#/cars'}) + `<main><form class="f" id="f">
+  ${talonCard}
   ${field('Marcă și model *', inp('name', c.name, 'required placeholder="ex. Dacia Logan" autocomplete="off"'))}
   ${field('Număr de înmatriculare', inp('plate', c.plate, 'placeholder="ex. B 123 ABC" autocapitalize="characters" autocomplete="off"'))}
-  <div class="grid2">${field('An fabricație', inp('year', c.year, 'inputmode="numeric" placeholder="2019"'))}${field('Kilometri actuali', inp('km', c.km, 'inputmode="numeric" placeholder="84230"'))}</div>
+  <div class="grid2">${field('An (prima înmatric.)', inp('year', c.year, 'inputmode="numeric" placeholder="2019"'))}${field('Kilometri actuali', inp('km', c.km, 'inputmode="numeric" placeholder="84230"'))}</div>
   ${field('Serie șasiu (VIN)', inp('vin', c.vin, 'autocapitalize="characters" autocomplete="off" maxlength="17"'))}
   <div class="grid2">${field('Combustibil', sel('fuel', FUELS, c.fuel || 'Benzină'))}${field('Anvelope montate', sel('tires', [['', '—'], ...TIRES], c.tires))}</div>
   ${field('Șofer principal', sel('driverId', drv, c.driverId), 'Al cui buletin și permis apar la Control rutier pentru mașina asta.')}
@@ -462,8 +637,22 @@ function carForm(id) {
       ev.preventDefault(); const o = formData(ev.target);
       if (!o.name) { $('#err').textContent = 'Completează marca și modelul.'; return; }
       const rec = Object.assign({}, c, {id: c.id || uid(), created: c.created || Date.now(), name: o.name, plate: o.plate.toUpperCase(), year: o.year, vin: o.vin.toUpperCase(), km: num(o.km), fuel: o.fuel, tires: o.tires, driverId: o.driverId, notes: o.notes});
-      await DB.put('cars', rec); await loadAll(); toast('Salvat'); location.hash = '#/car/' + rec.id;
+      await DB.put('cars', rec);
+      if (!id && UP.ids.length) await DB.put('docs', {id: uid(), created: Date.now(), ownerType: 'car', ownerId: rec.id, type: 'talon', title: '', expiry: '', number: '', cost: null, notes: '', fileIds: [...UP.ids]});
+      await loadAll(); toast('Salvat'); location.hash = '#/car/' + rec.id;
     };
+    if (!id) {
+      const auto = () => runOCR('car', 'car', f => {
+        const done = [];
+        if (f.name && setField('name', f.name)) done.push('marca și modelul');
+        if (f.plate && setField('plate', f.plate)) done.push('numărul');
+        if (f.vin && setField('vin', f.vin)) done.push('seria de șasiu');
+        if (f.year && setField('year', f.year)) done.push('anul primei înmatriculări');
+        if (f.fuel && setField('fuel', f.fuel)) done.push('combustibilul');
+        return done;
+      });
+      bindUploader(auto); $('#ocrRun').onclick = auto;
+    }
     const d = $('#del'); if (d) d.onclick = async () => {
       if (!confirm(`Ștergi ${c.name} împreună cu toate documentele, pozele și cheltuielile ei? Nu se poate anula.`)) return;
       for (const x of S.docs.filter(x => x.ownerType === 'car' && x.ownerId === id)) await DB.del('docs', x.id);
@@ -492,7 +681,10 @@ function viewDriver(id) {
 function driverForm(id) {
   renderTabs('drivers');
   const p = id ? driver(id) : {}; if (id && !p) return notFound();
+  UP.ids = []; const ciData = {};
+  const ciCard = id ? '' : `<div class="card pad" style="display:flex;flex-direction:column;gap:10px"><div style="font-weight:600">Completează automat din buletin</div><div class="small">Fotografiază fața buletinului și completez numele, iar buletinul se salvează cu data expirării. Poți adăuga și versoul ca a doua poză. CNP-ul nu este citit și nu este salvat separat.</div>${uploaderHTML('Poze buletin')}${ocrBoxHTML('Citește din nou buletinul')}</div>`;
   const html = header(id ? 'Editează șofer' : 'Șofer nou', {back: id ? '#/driver/' + id : '#/drivers'}) + `<main><form class="f" id="f">
+  ${ciCard}
   ${field('Nume *', inp('name', p.name, 'required autocomplete="name"'))}
   ${field('Note', `<textarea name="notes">${esc(p.notes || '')}</textarea>`)}
   <div class="err" id="err"></div>
@@ -503,8 +695,20 @@ function driverForm(id) {
     $('#f').onsubmit = async ev => {
       ev.preventDefault(); const o = formData(ev.target); if (!o.name) { $('#err').textContent = 'Completează numele.'; return; }
       const rec = Object.assign({}, p, {id: p.id || uid(), created: p.created || Date.now(), name: o.name, notes: o.notes});
-      await DB.put('drivers', rec); await loadAll(); toast('Salvat'); location.hash = '#/driver/' + rec.id;
+      await DB.put('drivers', rec);
+      if (!id && UP.ids.length) await DB.put('docs', {id: uid(), created: Date.now(), ownerType: 'driver', ownerId: rec.id, type: 'ci', title: '', expiry: ciData.expiry || '', number: ciData.number || '', cost: null, notes: '', fileIds: [...UP.ids]});
+      await loadAll(); toast('Salvat'); location.hash = '#/driver/' + rec.id;
     };
+    if (!id) {
+      const auto = () => runOCR('ci', 'driver', f => {
+        const done = [];
+        if (f.name && setField('name', f.name)) done.push('numele');
+        if (f.expiry) { ciData.expiry = f.expiry; done.push('expirarea buletinului (' + fmtDate(f.expiry) + ')'); }
+        if (f.number) { ciData.number = f.number; done.push('seria și numărul'); }
+        return done;
+      });
+      bindUploader(auto); $('#ocrRun').onclick = auto;
+    }
     const d = $('#del'); if (d) d.onclick = async () => {
       if (!confirm(`Ștergi șoferul ${p.name} și pozele documentelor lui? Nu se poate anula.`)) return;
       for (const x of S.docs.filter(x => x.ownerType === 'driver' && x.ownerId === id)) await DB.del('docs', x.id);
@@ -538,6 +742,7 @@ function docForm(id, q) {
   ${field('Tip document', sel('type', types, d.type, 'id="type"'))}
   <div id="titleWrap">${field('Denumire', inp('title', d.title, 'placeholder="ex. Garanție baterie"'))}</div>
   ${uploaderHTML()}
+  ${ocrBoxHTML('Citește din nou datele din poză')}
   <div id="expWrap">${field('Data expirării', inp('expiry', d.expiry, 'type="date"'))}</div>
   ${field('Număr / serie (opțional)', inp('number', d.number, 'autocomplete="off"'))}
   ${d.ownerType === 'car' ? field('Cost (opțional)', inp('cost', d.cost, 'inputmode="decimal" placeholder="lei"'), 'Apare la cheltuieli (ex. prețul RCA sau al rovinietei).') : ''}
@@ -547,7 +752,17 @@ function docForm(id, q) {
   ${id ? '<button class="btn danger block" type="button" id="del">Șterge documentul</button>' : ''}
   </form></main>`;
   return {html, after() {
-    bindUploader();
+    const auto = () => runOCR('doc', d.ownerType, f => {
+      const done = [];
+      if (f.type && f.type !== $('#type').value) { $('#type').value = f.type; sync(); done.push('tipul (' + ((d.ownerType === 'car' ? CAR_DOCS : DRIVER_DOCS).find(x => x.k === f.type) || {}).n + ')'); }
+      else if (f.type) done.push('tipul');
+      const def = (d.ownerType === 'car' ? CAR_DOCS : DRIVER_DOCS).find(x => x.k === $('#type').value);
+      if (f.expiry && def && def.exp && setField('expiry', f.expiry)) done.push('data expirării (' + fmtDate(f.expiry) + ')');
+      if (f.number && !$('[name=number]').value && setField('number', f.number)) done.push('seria și numărul');
+      return done;
+    });
+    bindUploader(auto);
+    $('#ocrRun').onclick = auto;
     const sync = () => { const t = $('#type').value; $('#titleWrap').classList.toggle('hidden', t !== 'altul'); const def = (d.ownerType === 'car' ? CAR_DOCS : DRIVER_DOCS).find(x => x.k === t); $('#expWrap').classList.toggle('hidden', def && !def.exp); };
     $('#type').onchange = sync; sync();
     $('#f').onsubmit = async ev => {
