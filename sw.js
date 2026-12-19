@@ -1,5 +1,5 @@
 // Garajul meu – funcționare offline. Schimbă VERSION la fiecare actualizare a aplicației.
-const VERSION = 'garajul-meu-v1.1.0';
+const VERSION = 'garajul-meu-v1.3.0';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

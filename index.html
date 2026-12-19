@@ -119,6 +119,9 @@ body.dark .chip.on{background:#F8FAFC;color:#0F172A;border-color:#F8FAFC}
 .overlay .bar2 .ttl{font-size:15px;font-weight:600;flex:1;text-align:center;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .overlay .stage{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;touch-action:pinch-zoom pan-x pan-y}
 .overlay .stage img{max-width:100%;max-height:100%;object-fit:contain}
+.overlay .stage.pdf{display:block;padding:8px}
+.pdfpages{display:flex;flex-direction:column;gap:8px;align-items:center}
+.pdfpages canvas{width:100%;max-width:900px;height:auto;background:#fff;border-radius:4px}
 .overlay .nav2{display:flex;justify-content:space-between;align-items:center;padding:8px 12px calc(var(--sab) + 12px);color:#fff;font-size:14px}
 .overlay .iconbtn{background:rgba(255,255,255,.15);color:#fff}
 .sheet{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
@@ -147,7 +150,7 @@ body.dark .chip.on{background:#F8FAFC;color:#0F172A;border-color:#F8FAFC}
 <script>
 'use strict';
 /* ---------- utilitare ---------- */
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.3.0';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -252,9 +255,27 @@ async function hydrateImages(root = document) {
   for (const el of $$('[data-file]', root)) {
     const u = await fileURL(el.dataset.file);
     if (!u) { el.textContent = '—'; continue; }
-    if (u.type === 'application/pdf') { el.textContent = 'PDF'; }
+    if (u.type === 'application/pdf') {
+      el.textContent = 'PDF';
+      const p = await pdfPreview(el.dataset.file); if (p) { el.innerHTML = ''; const img = new Image(); img.alt = (el.dataset.alt || 'Document') + ' (PDF)'; img.src = p; el.appendChild(img); }
+    }
     else { el.innerHTML = ''; const img = new Image(); img.alt = el.dataset.alt || 'Document'; img.src = u.url; el.appendChild(img); }
   }
+}
+const pdfPrevCache = new Map();
+async function openPDF(blob) { const lib = await getPDF(); return lib.getDocument({data: new Uint8Array(await blob.arrayBuffer())}).promise; }
+async function renderPDFPage(doc, n, width) {
+  const pg = await doc.getPage(n); const v1 = pg.getViewport({scale: 1}); const vp = pg.getViewport({scale: width / v1.width});
+  const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  await pg.render({canvasContext: g, viewport: vp}).promise; return c;
+}
+async function pdfPreview(id) {
+  if (pdfPrevCache.has(id)) return pdfPrevCache.get(id);
+  try {
+    const f = await DB.get('files', id); const doc = await openPDF(f.blob); const c = await renderPDFPage(doc, 1, 480);
+    const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.8)); const u = URL.createObjectURL(b); pdfPrevCache.set(id, u); return u;
+  } catch (e) { pdfPrevCache.set(id, null); return null; }
 }
 function loadImage(file) {
   return new Promise((res, rej) => { const u = URL.createObjectURL(file); const img = new Image(); img.onload = () => { URL.revokeObjectURL(u); res(img); }; img.onerror = () => { URL.revokeObjectURL(u); rej(new Error('Imagine invalidă')); }; img.src = u; });
@@ -293,27 +314,63 @@ function getOCR() {
   })().catch(e => { ocrWorkerP = null; throw e; });
   return ocrWorkerP;
 }
-async function rotateBlob(blob, deg) {
-  const img = await loadImage(blob); const c = document.createElement('canvas');
-  const sw = deg % 180 !== 0; c.width = sw ? img.naturalHeight : img.naturalWidth; c.height = sw ? img.naturalWidth : img.naturalHeight;
-  const g = c.getContext('2d'); g.translate(c.width / 2, c.height / 2); g.rotate(deg * Math.PI / 180); g.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
-  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+/* Pregătește imaginea pentru citire: rotire, decupare, mărire, eliminarea fundalului colorat, contrast. */
+async function prepCanvas(src, {deg = 0, mode = 'gray', crop = null, maxSide = 2400} = {}) {
+  const img = (src instanceof HTMLCanvasElement || src instanceof HTMLImageElement) ? src : await loadImage(src);
+  const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+  const k = Math.min(maxSide / Math.max(w, h), 2.5);
+  const sw = deg % 180 !== 0; const W = Math.round((sw ? h : w) * k), H = Math.round((sw ? w : h) * k);
+  let c = document.createElement('canvas'); c.width = W; c.height = H;
+  let g = c.getContext('2d', {willReadFrequently: true});
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  g.translate(W / 2, H / 2); g.rotate(deg * Math.PI / 180); g.drawImage(img, -w * k / 2, -h * k / 2, w * k, h * k); g.setTransform(1, 0, 0, 1, 0, 0);
+  if (crop) {
+    const [x0, y0, x1, y1] = crop; const c2 = document.createElement('canvas'); c2.width = Math.max(1, Math.round(W * (x1 - x0))); c2.height = Math.max(1, Math.round(H * (y1 - y0)));
+    c2.getContext('2d').drawImage(c, -W * x0, -H * y0); c = c2; g = c.getContext('2d', {willReadFrequently: true});
+  }
+  const cw = c.width, ch = c.height, n = cw * ch;
+  const id = g.getImageData(0, 0, cw, ch), d = id.data; const gray = new Uint8ClampedArray(n);
+  // „max” scoate liniile colorate deschise de pe fundalul documentelor; textul negru rămâne negru.
+  for (let i = 0; i < n; i++) { const r = d[i * 4], gg = d[i * 4 + 1], b = d[i * 4 + 2]; gray[i] = mode === 'gray' ? (0.299 * r + 0.587 * gg + 0.114 * b) : Math.max(r, gg, b) * 0.7 + (0.299 * r + 0.587 * gg + 0.114 * b) * 0.3; }
+  const hist = new Uint32Array(256); for (let i = 0; i < n; i++) hist[gray[i]]++;
+  let lo = 0, hi = 255, acc = 0; for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc > n * 0.01) { lo = v; break; } }
+  acc = 0; for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc > n * 0.01) { hi = v; break; } }
+  const span = Math.max(1, hi - lo); for (let i = 0; i < n; i++) gray[i] = (gray[i] - lo) * 255 / span;
+  let out = gray;
+  if (mode === 'bin') {
+    // prag adaptiv (Bradley): fiecare pixel e comparat cu media din jurul lui, deci umbrele și reflexiile contează mai puțin
+    const ii = new Float64Array((cw + 1) * (ch + 1));
+    for (let y = 0; y < ch; y++) { let row = 0; for (let x = 0; x < cw; x++) { row += gray[y * cw + x]; ii[(y + 1) * (cw + 1) + x + 1] = ii[y * (cw + 1) + x + 1] + row; } }
+    const s = Math.max(15, Math.round(Math.max(cw, ch) / 24)) >> 1, t = 0.16; out = new Uint8ClampedArray(n);
+    for (let y = 0; y < ch; y++) { const y0 = Math.max(0, y - s), y1 = Math.min(ch - 1, y + s);
+      for (let x = 0; x < cw; x++) { const x0 = Math.max(0, x - s), x1 = Math.min(cw - 1, x + s);
+        const cnt = (x1 - x0 + 1) * (y1 - y0 + 1);
+        const sum = ii[(y1 + 1) * (cw + 1) + x1 + 1] - ii[y0 * (cw + 1) + x1 + 1] - ii[(y1 + 1) * (cw + 1) + x0] + ii[y0 * (cw + 1) + x0];
+        out[y * cw + x] = gray[y * cw + x] * cnt < sum * (1 - t) ? 0 : 255; } }
+  }
+  for (let i = 0; i < n; i++) { d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = out[i]; d[i * 4 + 3] = 255; }
+  g.putImageData(id, 0, 0);
+  return c;
 }
 const deacc = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[ŞȘ]/g, 'S').replace(/[ŢȚ]/g, 'T').replace(/[şș]/g, 's').replace(/[ţț]/g, 't');
 function titleCase(s) { return String(s || '').toLowerCase().replace(/(^|[\s\-])([a-zăâîșțşţ])/g, (m, a, b) => a + b.toUpperCase()).trim(); }
 function validISO(y, m, d) { if (m < 1 || m > 12 || d < 1 || d > 31 || y < 1950 || y > 2100) return null; return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; }
 function findDates(T) {
-  const out = []; const re = /(\d{1,2})\s?[.\/\-]\s?(\d{1,2})\s?[.\/\-]\s?(\d{4}|\d{2})(?!\d)/g; let m;
-  while ((m = re.exec(T))) { let y = Number(m[3]); if (m[3].length === 2) y += y <= 60 ? 2000 : 1900; const iso = validISO(y, Number(m[2]), Number(m[1])); if (iso) out.push(iso); }
+  const out = []; const t = String(T).replace(/(\d)[oO](?=[\d.\/\-])/g, '$10').replace(/([.\/\-])[oO]/g, '$10');
+  const re = /(\d{1,2})\s?[.\/\-,]\s?(\d{1,2})\s?[.\/\-,]\s?(\d{4}|\d{2})(?!\d)/g; let m;
+  while ((m = re.exec(t))) { let y = Number(m[3]); if (m[3].length === 2) y += y <= 60 ? 2000 : 1900; const iso = validISO(y, Number(m[2]), Number(m[1])); if (iso) out.push(iso); }
   return out;
 }
 const latest = ds => ds.length ? ds.slice().sort().pop() : null;
+function lev(a, b) { const m = a.length, n = b.length; if (Math.abs(m - n) > 2) return 9; const d = Array.from({length: m + 1}, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j; for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; }
+const asLetters = s => s.replace(/0/g, 'O').replace(/1/g, 'I').replace(/5/g, 'S').replace(/8/g, 'B').replace(/2/g, 'Z').replace(/6/g, 'G');
+const asDigits = s => s.replace(/[OQD]/g, '0').replace(/[IL|]/g, '1').replace(/S/g, '5').replace(/B/g, '8').replace(/Z/g, '2').replace(/G/g, '6');
 function detectDocType(U) {
   const rules = [
     ['civ', /IDENTITATE A VEHICULULUI|CARTEA DE IDENTITATE A VEH/],
-    ['ci', /CARTE DE IDENTITATE|IDENTITY CARD|CARTE D.IDENTITE|I[DO0]ROU/],
-    ['permis', /PERMIS DE CONDUCERE|DRIVING LICEN|PERMIS DE CONDUIRE/],
-    ['talon', /CERTIFICAT(UL)? DE [IÎ]NMATRICULARE|REGISTRATION CERTIFICATE/],
+    ['ci', /CARTE DE IDENTITATE|CARTE DE 1DENTITATE|IDENTITY CARD|CARTE D.IDENTITE|I[DO0]ROU/],
+    ['permis', /PERMIS DE CONDUCERE|DRIVING LICEN|PERMIS DE CONDUIRE|PERMIS DE COND/],
+    ['talon', /CERTIFICAT(UL)? DE [IÎ1]NMATRICULARE|REGISTRATION CERTIFICATE/],
     ['rovinieta', /ROVINIET|CNAIR|TARIF DE UTILIZARE/],
     ['casco', /CASCO/],
     ['rca', /\bRCA\b|RASPUNDERE CIVILA|ASIGURARE OBLIGATORIE|ASIGURAREA OBLIGATORIE|CARTE VERDE|GREEN CARD/],
@@ -323,124 +380,252 @@ function detectDocType(U) {
     ['trusa', /TRUSA MEDICALA|TRUSA DE PRIM/],
     ['medical', /AVIZ MEDICAL|FISA MEDICALA|ATESTAT/]
   ];
-  for (const [k, re] of rules) if (re.test(U)) return k;
+  const V = U.replace(/\s+/g, ' ');
+  for (const [k, re] of rules) if (re.test(V)) return k;
   return null;
 }
+function mrzCheck(s) { const w = [7, 3, 1]; let t = 0; for (let i = 0; i < s.length; i++) { const c = s[i]; const v = c === '<' ? 0 : /\d/.test(c) ? +c : c.charCodeAt(0) - 55; t += v * w[i % 3]; } return t % 10; }
+/* Zona de citire automată a buletinului (rândurile cu <<<): nume, data expirării, verificate cu cifrele de control. */
 function parseMRZ(raw) {
-  const lines = raw.split('\n').map(l => l.replace(/\s/g, '').toUpperCase()).filter(l => l.length >= 20 && ((l.match(/[<«]/g) || []).length >= 2));
-  const r = {};
-  for (const l0 of lines) {
-    const l = l0.replace(/«/g, '<');
-    const m = l.match(/I[DO0][RP]?OU([A-Z<]{4,})/);
+  const lines = String(raw).split('\n').map(l => l.replace(/\s/g, '').toUpperCase().replace(/[«‹(\[{]/g, '<')).filter(l => l.length >= 20);
+  const r = {}; let validExp = false;
+  for (const l of lines) {
+    const m = l.match(/[I1T][DO0][RP]?[O0]{1,2}U([A-Z0-9<]{4,})/);
     if (m && !r.name) {
-      const parts = m[1].split(/<{2,}/).filter(Boolean);
-      const sur = (parts[0] || '').replace(/</g, ' ').trim(), giv = (parts[1] || '').replace(/</g, ' ').trim();
-      if (sur.length >= 2) r.name = titleCase((giv ? giv + ' ' : '') + sur);
+      let s = asLetters(m[1]).replace(/(K{3,}|<{3,}|C{4,}).*$/, '');
+      if (!s.includes('<<') && /[A-Z]{2,}KK[A-Z]{2,}/.test(s)) s = s.replace(/KK/, '<<');
+      const parts = s.split(/<{2,}/).filter(Boolean);
+      const sur = (parts[0] || '').replace(/</g, ' ').trim(), giv = (parts[1] || '').replace(/[LKCE<]{3,}$/, '').replace(/</g, '-').replace(/-+$/, '').trim();
+      if (sur.length >= 2 && !/ROMANIA/.test(sur)) r.name = titleCase((giv ? giv.replace(/-/g, ' ') + ' ' : '') + sur);
     }
-    const d = l.replace(/O/g, '0').replace(/[IL]/g, '1').replace(/S/g, '5').replace(/B/g, '8').replace(/Z/g, '2').replace(/G/g, '6');
-    let e = d.match(/R0U(\d{6})\d([MF<])(\d{6})/) || d.match(/(\d{6})\d([MF<])(\d{6})\dR0U/);
-    if (e && !r.expiry) { const s = e[3]; r.expiry = validISO(2000 + Number(s.slice(0, 2)), Number(s.slice(2, 4)), Number(s.slice(4, 6))); }
+    if (!/\d{4}/.test(l) && !/[0-9OQDILSBZG]{6}[0-9OQDILSBZG<][MF]/.test(l)) continue;
+    const d = asDigits(l.replace(/R[O0]{1,2}U/g, '###')).replace(/###/g, 'ROU');
+    const cands = [...d.matchAll(/ROU(\d{6})(\d)([MF<])(\d{6})(\d?)/g), ...d.matchAll(/(\d{6})(\d)([MF<])(\d{6})(\d)ROU/g)];
+    for (const e of cands) {
+      const ok = e[5] !== '' && mrzCheck(e[4]) === Number(e[5]);
+      const iso = validISO(2000 + Number(e[4].slice(0, 2)), Number(e[4].slice(2, 4)), Number(e[4].slice(4, 6)));
+      if (iso && (!r.expiry || (ok && !validExp))) { r.expiry = iso; validExp = ok; }
+    }
   }
   return r;
 }
-function nextLineAfter(lines, re) {
-  const i = lines.findIndex(l => re.test(deacc(l).toUpperCase()));
-  if (i < 0) return null;
-  for (let j = i + 1; j < Math.min(lines.length, i + 3); j++) { const v = lines[j].trim(); if (/^[A-ZĂÂÎȘȚŞŢ][A-ZĂÂÎȘȚŞŢ\- ]{1,40}$/.test(v)) return v; }
+function cleanNameLine(v) { const x = String(v || '').replace(/[^A-Za-zĂÂÎȘȚŞŢăâîșțşţ\- ]/g, ' ').replace(/\s+/g, ' ').trim(); const up = (x.match(/[A-ZĂÂÎȘȚŞŢ]/g) || []).length; return x.length >= 2 && up >= x.replace(/[\s\-]/g, '').length * 0.7 ? x : null; }
+function valueAfterLabel(lines, re) {
+  for (let i = 0; i < lines.length; i++) {
+    if (!re.test(deacc(lines[i]).toUpperCase())) continue;
+    for (let j = i + 1; j < Math.min(lines.length, i + 3); j++) { const v = cleanNameLine(lines[j]); if (v && !/NUME|NOM|NAME|PRENUME/.test(deacc(v).toUpperCase())) return v; }
+  }
   return null;
 }
 const COUNTY = 'B|AB|AR|AG|BC|BH|BN|BT|BV|BR|BZ|CS|CL|CJ|CT|CV|DB|DJ|GL|GR|GJ|HR|HD|IL|IS|IF|MM|MH|MS|NT|OT|PH|SM|SJ|SB|SV|TR|TM|TL|VS|VL|VN';
-const MAKES = ['ALFA ROMEO','AUDI','BMW','BYD','CHEVROLET','CITROEN','CUPRA','DACIA','DAEWOO','DS','FIAT','FORD','HONDA','HYUNDAI','JAGUAR','JEEP','KIA','LADA','LAND ROVER','LEXUS','MAZDA','MERCEDES-BENZ','MERCEDES BENZ','MERCEDES','MG','MINI','MITSUBISHI','NISSAN','OPEL','PEUGEOT','PORSCHE','RENAULT','SEAT','SKODA','SMART','SSANGYONG','SUBARU','SUZUKI','TESLA','TOYOTA','VOLKSWAGEN','VW','VOLVO'];
+const MAKES = ['ALFA ROMEO','AUDI','BMW','BYD','CHEVROLET','CITROEN','CUPRA','DACIA','DAEWOO','DS','FIAT','FORD','HONDA','HYUNDAI','JAGUAR','JEEP','KIA','LADA','LAND ROVER','LEXUS','MAZDA','MERCEDES-BENZ','MG','MINI','MITSUBISHI','NISSAN','OPEL','PEUGEOT','PORSCHE','RENAULT','SEAT','SKODA','SMART','SSANGYONG','SUBARU','SUZUKI','TESLA','TOYOTA','VOLKSWAGEN','VOLVO'];
+const MODELS = {
+  DACIA: ['LOGAN','SANDERO','DUSTER','SPRING','JOGGER','LODGY','DOKKER','SOLENZA','BIGSTER','NOVA','PICK-UP'],
+  SKODA: ['OCTAVIA','FABIA','SUPERB','RAPID','KAROQ','KODIAQ','KAMIQ','SCALA','YETI','ROOMSTER','CITIGO','ENYAQ','ELROQ'],
+  VOLKSWAGEN: ['GOLF','PASSAT','POLO','TIGUAN','TOUAREG','TOURAN','T-ROC','T-CROSS','TAIGO','ARTEON','JETTA','SHARAN','CADDY','TRANSPORTER','UP','ID.3','ID.4','BORA','BEETLE','AMAROK','CRAFTER','SCIROCCO','CC','EOS','MULTIVAN'],
+  RENAULT: ['CLIO','MEGANE','LAGUNA','SCENIC','KADJAR','CAPTUR','ARKANA','AUSTRAL','TALISMAN','FLUENCE','KANGOO','TRAFIC','MASTER','ZOE','TWINGO','KOLEOS','ESPACE','SYMBOL'],
+  FORD: ['FOCUS','FIESTA','MONDEO','KUGA','PUMA','ECOSPORT','GALAXY','S-MAX','C-MAX','B-MAX','TRANSIT','RANGER','MUSTANG','KA','FUSION','EDGE','TOURNEO'],
+  OPEL: ['ASTRA','CORSA','INSIGNIA','VECTRA','ZAFIRA','MERIVA','MOKKA','GRANDLAND','CROSSLAND','ANTARA','COMBO','VIVARO','MOVANO','ADAM','AGILA','FRONTERA'],
+  TOYOTA: ['COROLLA','YARIS','AURIS','AVENSIS','RAV4','C-HR','PRIUS','LAND CRUISER','HILUX','AYGO','CAMRY','PROACE','BZ4X'],
+  HYUNDAI: ['I10','I20','I30','I40','TUCSON','SANTA FE','KONA','IX35','BAYON','IONIQ','ACCENT','ELANTRA','GETZ','MATRIX'],
+  KIA: ['CEED','SPORTAGE','RIO','PICANTO','SORENTO','NIRO','STONIC','XCEED','PROCEED','VENGA','CARENS','EV6','SOUL','OPTIMA'],
+  PEUGEOT: ['208','2008','308','3008','508','5008','206','207','307','407','PARTNER','EXPERT','BOXER','RIFTER','107','108'],
+  CITROEN: ['C3','C4','C5','C1','C-ELYSEE','BERLINGO','JUMPY','JUMPER','DS3','DS4','C3 AIRCROSS','C5 AIRCROSS','SPACETOURER'],
+  BMW: ['SERIA 1','SERIA 2','SERIA 3','SERIA 4','SERIA 5','SERIA 7','X1','X2','X3','X4','X5','X6','X7','I3','I4','IX'],
+  AUDI: ['A1','A3','A4','A5','A6','A7','A8','Q2','Q3','Q5','Q7','Q8','TT','E-TRON','Q4'],
+  'MERCEDES-BENZ': ['A','B','C','E','S','CLA','CLS','GLA','GLB','GLC','GLE','GLS','ML','SPRINTER','VITO','V','CITAN'],
+  FIAT: ['PUNTO','PANDA','500','500X','500L','TIPO','DOBLO','DUCATO','BRAVO','LINEA','SEICENTO','STILO'],
+  SEAT: ['IBIZA','LEON','ARONA','ATECA','TARRACO','ALHAMBRA','TOLEDO','ALTEA','MII'],
+  NISSAN: ['QASHQAI','JUKE','X-TRAIL','MICRA','NOTE','LEAF','NAVARA','PATHFINDER','PRIMASTAR'],
+  SUZUKI: ['VITARA','SWIFT','S-CROSS','IGNIS','SX4','JIMNY','BALENO','GRAND VITARA','SPLASH'],
+  MAZDA: ['MAZDA2','MAZDA3','MAZDA6','CX-3','CX-30','CX-5','CX-60','MX-5'],
+  HONDA: ['CIVIC','CR-V','JAZZ','ACCORD','HR-V','ZR-V'],
+  VOLVO: ['XC40','XC60','XC90','V40','V60','V90','S60','S90'],
+  MITSUBISHI: ['OUTLANDER','ASX','LANCER','PAJERO','L200','SPACE STAR','COLT','ECLIPSE CROSS'],
+  CHEVROLET: ['AVEO','SPARK','CRUZE','CAPTIVA','LACETTI','KALOS','ORLANDO','TRAX'],
+  TESLA: ['MODEL 3','MODEL Y','MODEL S','MODEL X'],
+  CUPRA: ['FORMENTOR','BORN','LEON','ATECA'],
+  JEEP: ['RENEGADE','COMPASS','WRANGLER','CHEROKEE','GRAND CHEROKEE','AVENGER'],
+  MG: ['ZS','HS','MG4','MG5','EHS','MG3'],
+  BYD: ['ATTO 3','DOLPHIN','SEAL','HAN','TANG']
+};
+function findModel(make, U) {
+  const list = MODELS[make]; if (!list) return null;
+  const words = U.split(/[^A-Z0-9\-.]+/).filter(Boolean);
+  for (const mdl of list) { const re = new RegExp(`(^|[^A-Z0-9])${mdl.replace(/[.\-]/g, '[.\\-]?').replace(/ /g, '\\s*')}($|[^A-Z0-9])`); if (mdl.length >= 2 && re.test(U)) return mdl; }
+  for (const w of words) { const L = asLetters(w); for (const mdl of list) if (mdl.length >= 5 && lev(L, mdl) <= 1) return mdl; }
+  return null;
+}
+function makeName(mk) { return ['BMW', 'MG', 'DS', 'BYD'].includes(mk) ? mk : mk === 'MERCEDES-BENZ' ? 'Mercedes-Benz' : titleCase(mk); }
+function matchMake(word) {
+  const w = asLetters(word.replace(/[^A-Z0-9\- ]/g, '')).replace(/-/g, ' ').trim(); if (w.length < 2) return null;
+  if (w === 'VW') return 'VOLKSWAGEN'; if (/^MERCEDES/.test(w)) return 'MERCEDES-BENZ';
+  for (const mk of MAKES) { const m = mk.replace(/-/g, ' '); if (w === m) return mk; if (m.length >= 4 && lev(w, m) <= (m.length >= 8 ? 2 : 1)) return mk; }
+  return null;
+}
+function fieldValue(U, code) {
+  // valoarea de după codul unui câmp din talon (ex. „D.1 DACIA”); OCR-ul citește des punctul ca virgulă sau îl pierde
+  const re = new RegExp(`(?:^|\\n|\\s)${code.replace('.', '\\s?[.,]?\\s?')}\\s*[.:,]?\\s+([^\\n]{2,40})`);
+  const m = U.match(re); return m ? m[1].trim() : null;
+}
 function parseCarText(raw) {
   const U = deacc(raw).toUpperCase(); const r = {};
-  const pm = U.match(new RegExp(`\\b(${COUNTY})\\s?[-\\s]?\\s?(\\d{2,3})\\s?[-\\s]?\\s?([A-Z]{3})\\b`));
-  if (pm) r.plate = `${pm[1]} ${pm[2]} ${pm[3]}`;
-  let bestVin = null, bestDigits = 0;
-  for (const line of U.split('\n')) {
-    const orig = line.replace(/[\s\-.]/g, ''); const z = orig.replace(/[OQ]/g, '0').replace(/I/g, '1');
-    const re = /[A-HJ-NPR-Z0-9]{17}/g; let m;
+  const plateRe = new RegExp(`\\b(${COUNTY})\\s?[-\\s]?\\s?([0-9OIL]{2,3})\\s?[-\\s]?\\s?([A-Z0-9]{3})\\b`, 'g');
+  const fa = fieldValue(U, 'A');
+  for (const src of [fa, U]) { if (!src || r.plate) continue; for (const pm of src.matchAll(plateRe)) { const num = asDigits(pm[2]), let3 = asLetters(pm[3]); if (/^\d{2,3}$/.test(num) && /^[A-Z]{3}$/.test(let3) && !/^(NR|AND|RCA)$/.test(let3)) { r.plate = `${pm[1]} ${num} ${let3}`; break; } } }
+  // seria de șasiu: 17 caractere, fără I, O, Q
+  let best = null, bestScore = 0;
+  const fe = fieldValue(U, 'E');
+  const vinSources = (fe ? [fe] : []).concat(U.split('\n'));
+  for (const line of vinSources) {
+    const orig = line.replace(/^\s*E\s*[.,:]?\s+/, '').replace(/[\s\-.]/g, ''); const z = orig.replace(/[OQ]/g, '0').replace(/I/g, '1');
+    const re = /[A-HJ-NPR-Z0-9]{17,}/g; let m;
     while ((m = re.exec(z))) {
-      const realDigits = (orig.substr(m.index, 17).match(/\d/g) || []).length;
-      if (realDigits >= 4 && /[A-Z]/.test(m[0]) && realDigits > bestDigits) { bestVin = m[0]; bestDigits = realDigits; }
+      const run = m[0]; const start = run.length > 17 ? run.length - 17 : 0; const v = run.slice(start, start + 17);
+      const realDigits = (orig.substr(m.index + start, 17).match(/\d/g) || []).length;
+      const score = realDigits + (line === fe ? 5 : 0) + (/^[A-Z][A-Z0-9]{2}/.test(v) ? 1 : 0);
+      if (realDigits >= 4 && /[A-Z]/.test(v) && score > bestScore) { best = v; bestScore = score; }
     }
   }
-  if (bestVin) r.vin = bestVin;
-  for (const mk of MAKES) {
-    const re = new RegExp(`\\b${mk.replace(/[-\s]/g, '[-\\s]?')}\\b\\s*([A-Z0-9][A-Z0-9\\-]{0,12}(?:\\s[A-Z0-9][A-Z0-9\\-]{0,8})?)?`);
-    const m = U.match(re);
-    if (m) {
-      let make = mk === 'VW' ? 'Volkswagen' : mk.startsWith('MERCEDES') ? 'Mercedes-Benz' : titleCase(mk);
-      if (['BMW', 'MG', 'DS', 'BYD'].includes(mk)) make = mk;
-      const d3 = U.match(/D\s?\.?\s?3\s?[.:]?\s*([A-Z0-9][A-Z0-9 \-]{1,20})/);
-      let model = d3 ? d3[1] : (m[1] || '');
-      model = model.replace(/\b(D|E|F|G|J|K|P|S|V)\s?\.?\s?\d.*$/, '').replace(/\s+/g, ' ').trim();
-      if (model && !/^\d+$/.test(model)) model = /^[A-Z]{1,3}\d*$/.test(model) ? model : titleCase(model); else model = '';
-      r.name = (make + ' ' + model).trim(); break;
-    }
+  if (best) r.vin = best;
+  // marca: întâi câmpul D.1, apoi orice cuvânt care seamănă cu o marcă
+  let make = null, model = '';
+  const d1 = fieldValue(U, 'D.1'); if (d1) make = matchMake(d1.split(/\s{2,}/)[0]) || matchMake(d1.split(' ')[0]);
+  if (!make) { const words = U.split(/[^A-Z0-9\-]+/).filter(w => w.length >= 2); for (let i = 0; i < words.length && !make; i++) make = matchMake(words[i] + (words[i + 1] && ['ALFA', 'LAND'].includes(words[i]) ? ' ' + words[i + 1] : '')); }
+  if (make) {
+    const known = findModel(make, U.replace(make, ' '));
+    const d3 = known ? null : fieldValue(U, 'D.3');
+    if (d3) model = d3.replace(/\b[A-Z]\s?[.,]\s?\d.*$/, '').replace(/[^A-Z0-9 \-]/g, '').trim().split(/\s+/).slice(0, 2).join(' ');
+    if (known) model = known;
+    if (!model) { const m = U.match(new RegExp(`${make.replace(/[-\s]/g, '[-\\s]?')}[ \\t]+([A-Z][A-Z0-9\\-]{1,12})(?![A-Z0-9])`)); if (m && !/^(D|E|F|P|J|K|S|V)$/.test(m[1]) && (m[1].match(/\d/g) || []).length < 3) model = m[1]; }
+    if (known) model = /^[A-Z ]{4,}$/.test(known) ? titleCase(known) : known;
+    else if (model && !/^\d+$/.test(model)) model = /^[A-Z]{1,3}\d*$/.test(model) ? model : titleCase(model); else model = '';
+    r.name = (makeName(make) + ' ' + model).trim();
   }
-  const ds = findDates(U); if (ds.length) r.year = ds.slice().sort()[0].slice(0, 4);
-  if (/ELECTRIC/.test(U) && /BENZINA|PETROL|MOTORINA|DIESEL/.test(U)) r.fuel = 'Hibrid';
-  else if (/ELECTRIC/.test(U)) r.fuel = 'Electric';
-  else if (/MOTORINA|DIESEL/.test(U)) r.fuel = 'Motorină';
-  else if (/\bGPL\b|\bLPG\b/.test(U)) r.fuel = 'GPL';
-  else if (/BENZINA|PETROL/.test(U)) r.fuel = 'Benzină';
+  const fb = fieldValue(U, 'B'); const ds = findDates(fb || '').concat(findDates(U)); if (ds.length) r.year = (findDates(fb || '')[0] || ds.slice().sort()[0]).slice(0, 4);
+  const fuelSrc = fieldValue(U, 'P.3') || U;
+  if (/ELECTR/.test(fuelSrc) && /BENZ|PETROL|MOTOR|DIESEL/.test(fuelSrc)) r.fuel = 'Hibrid';
+  else if (/ELECTR/.test(fuelSrc)) r.fuel = 'Electric';
+  else if (/MOTORIN|DIESEL/.test(fuelSrc)) r.fuel = 'Motorină';
+  else if (/\bGPL\b|\bLPG\b/.test(fuelSrc)) r.fuel = 'GPL';
+  else if (/BENZIN|PETROL/.test(fuelSrc)) r.fuel = 'Benzină';
   return r;
 }
 function parsePersonText(raw, type) {
-  const U = deacc(raw).toUpperCase(); const lines = raw.split('\n').map(l => l.trim()).filter(Boolean); const r = {};
+  const U = deacc(raw).toUpperCase(); const lines = String(raw).split('\n').map(l => l.trim()).filter(Boolean); const r = {};
   if (type === 'ci') {
-    Object.assign(r, parseMRZ(raw));
-    if (!r.name) {
-      const sur = nextLineAfter(lines, /\bNUME\b|LAST NAME|NOM\b/), giv = nextLineAfter(lines, /PRENUME|FIRST NAME|PRENOM/);
-      if (sur) r.name = titleCase((giv ? giv + ' ' : '') + sur);
-    }
-    const sn = U.match(/SERIA\s*([A-Z]{2})\s*N[RT]\.?\s*(\d{6})/); if (sn) r.number = `${sn[1]} ${sn[2]}`;
+    const mz = parseMRZ(raw); if (mz.expiry) r.expiry = mz.expiry;
+    const sur = valueAfterLabel(lines, /\bNUME\b|LAST NAME|SURNAME|\bNOM\b/), giv = valueAfterLabel(lines, /PRENUME|FIRST NAME|GIVEN NAME|PRENOM/);
+    const vis = sur ? titleCase((giv ? giv + ' ' : '') + sur) : null;
+    if (vis && mz.name) { const a = deacc(vis).toUpperCase().split(/[\s\-]+/), b = deacc(mz.name).toUpperCase().split(/[\s\-]+/); r.name = a.filter(x => b.includes(x)).length >= 1 ? (a.length >= b.length ? vis : mz.name) : mz.name; }
+    else r.name = mz.name || vis || undefined;
+    if (!r.name) delete r.name;
+    if (!r.expiry) { const vl = U.match(/VALAB[^\n]*\n?([^\n]*)/); const ds = findDates(vl ? vl[0] : '').concat(findDates(U)).filter(d => d.slice(0, 4) >= String(new Date().getFullYear() - 1) && d.slice(0, 4) <= String(new Date().getFullYear() + 15)); if (ds.length) r.expiry = latest(ds); }
+    const sn = U.match(/SERIA\s*([A-Z0-9]{2})\s*N[RT]\.?\s*([0-9OIL]{6})/); if (sn) r.number = `${asLetters(sn[1])} ${asDigits(sn[2])}`;
   }
   if (type === 'permis') {
-    const s1 = raw.match(/(?:^|\n)\s*1\s*[.,]\s*([A-ZĂÂÎȘȚŞŢ][A-ZĂÂÎȘȚŞŢ\- ]{1,40})/), s2 = raw.match(/(?:^|\n)\s*2\s*[.,]\s*([A-ZĂÂÎȘȚŞŢ][A-ZĂÂÎȘȚŞŢ\- ]{1,40})/);
-    if (s1) r.name = titleCase(((s2 ? s2[1] + ' ' : '') + s1[1]).trim());
-    const e = U.match(/4\s*[B8]\s*[.,]?\s*(\d{1,2}\s?[.\/\-]\s?\d{1,2}\s?[.\/\-]\s?\d{2,4})/); if (e) r.expiry = findDates(e[1])[0];
+    const s1 = raw.match(/(?:^|\n)\s*[1lI|]\s*[.,]\s*([A-ZĂÂÎȘȚŞŢ][A-ZĂÂÎȘȚŞŢ\- ]{1,40})/), s2 = raw.match(/(?:^|\n)\s*2\s*[.,]\s*([A-ZĂÂÎȘȚŞŢ][A-ZĂÂÎȘȚŞŢ\- ]{1,40})/);
+    if (s1) r.name = titleCase(((s2 ? cleanNameLine(s2[1]) + ' ' : '') + cleanNameLine(s1[1])).trim());
+    const e = U.match(/4\s*[BH8]\s*[.,]?\s*(\d{1,2}\s?[.\/\-,]\s?\d{1,2}\s?[.\/\-,]\s?\d{2,4})/); if (e) r.expiry = findDates(e[1])[0];
+    if (!r.expiry) { const ds = findDates(U).filter(d => d.slice(0, 4) >= String(new Date().getFullYear() - 1)); if (ds.length) r.expiry = latest(ds); }
   }
   return r;
 }
-/* Citește o poză. kind: 'doc' | 'car' | 'ci'. Întoarce câmpurile găsite. */
-async function readDocument(blob, kind, ownerType, onStatus) {
-  const w = await getOCR();
-  const tries = [0, 90, 270];
-  let best = {fields: {}, score: -1, text: ''};
-  for (const deg of tries) {
-    onStatus(deg ? 'Încerc și cu poza rotită…' : 'Citesc textul din poză…');
-    const src = deg ? await rotateBlob(blob, deg) : blob;
-    const {data} = await w.recognize(src);
-    const text = data.text || ''; const U = deacc(text).toUpperCase();
-    let f = {};
-    if (kind === 'car') f = parseCarText(text);
-    else if (kind === 'ci') { f = parsePersonText(text, 'ci'); if (!f.expiry) { const ds = findDates(U).filter(d => d >= todayISO().slice(0, 4) && d <= String(new Date().getFullYear() + 15)); if (ds.length) f.expiry = latest(ds); } }
-    else {
-      const t = detectDocType(U); const allowed = (ownerType === 'driver' ? DRIVER_DOCS : CAR_DOCS).map(x => x.k);
-      if (t && allowed.includes(t)) f.type = t;
-      if (f.type === 'ci' || f.type === 'permis') Object.assign(f, parsePersonText(text, f.type));
-      if (!f.expiry && f.type !== 'talon' && f.type !== 'civ') { const ds = findDates(U).filter(d => d <= String(new Date().getFullYear() + 15)); f.expiry = latest(ds); }
-      if (!f.expiry) delete f.expiry;
-    }
-    const score = Object.keys(f).filter(k => f[k]).length + (kind === 'car' && f.plate ? 1 : 0) + (kind === 'ci' && f.name ? 1 : 0);
-    if (score > best.score) best = {fields: f, score, text};
-    if ((kind === 'car' && (f.plate || f.vin)) || (kind === 'ci' && (f.name || f.expiry)) || (kind === 'doc' && f.type)) break;
-  }
-  return best.fields;
+function parseFor(kind, ownerType, text) {
+  const U = deacc(text).toUpperCase(); let f = {};
+  if (kind === 'car') return parseCarText(text);
+  if (kind === 'ci') return parsePersonText(text, 'ci');
+  const t = detectDocType(U); const allowed = (ownerType === 'driver' ? DRIVER_DOCS : CAR_DOCS).map(x => x.k);
+  if (t && allowed.includes(t)) f.type = t;
+  if (f.type === 'ci' || f.type === 'permis') Object.assign(f, parsePersonText(text, f.type));
+  if (!f.expiry && f.type !== 'talon' && f.type !== 'civ') { const ds = findDates(U).filter(d => d <= String(new Date().getFullYear() + 15)); if (ds.length) f.expiry = latest(ds); }
+  if (!f.expiry) delete f.expiry;
+  return f;
 }
-function ocrBoxHTML(label) { return `<div class="banner info hidden" id="ocrBox" aria-live="polite"></div>${label ? `<button type="button" class="btn ghost block hidden" id="ocrRun">${esc(label)}</button>` : ''}`; }
+function goodEnough(kind, f) {
+  if (kind === 'car') return !!(f.plate && f.vin && f.name);
+  if (kind === 'ci') return !!(f.name && f.expiry);
+  if (f.type === 'ci' || f.type === 'permis') return !!(f.name && f.expiry);
+  return !!(f.type && (f.expiry || f.type === 'talon' || f.type === 'civ'));
+}
+const fieldCount = f => Object.values(f).filter(Boolean).length;
+let pdfReady = null;
+function getPDF() { if (!pdfReady) pdfReady = loadScript('pdf.min.js').then(() => { pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('pdf.worker.min.js', location.href).href; return pdfjsLib; }).catch(e => { pdfReady = null; throw e; }); return pdfReady; }
+async function pdfToSources(blob) {
+  const lib = await getPDF(); const doc = await lib.getDocument({data: new Uint8Array(await blob.arrayBuffer())}).promise;
+  let text = ''; const pages = Math.min(doc.numPages, 3);
+  for (let i = 1; i <= pages; i++) { const pg = await doc.getPage(i); const tc = await pg.getTextContent(); let lastY = null; for (const it of tc.items) { const y = it.transform ? Math.round(it.transform[5]) : null; text += (lastY !== null && y !== lastY ? '\n' : ' ') + it.str; lastY = y; } text += '\n'; }
+  if (text.replace(/\s/g, '').length > 60) return {text};
+  const pg = await doc.getPage(1); const vp0 = pg.getViewport({scale: 1}); const vp = pg.getViewport({scale: 2400 / Math.max(vp0.width, vp0.height)});
+  const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; await pg.render({canvasContext: c.getContext('2d'), viewport: vp}).promise;
+  return {canvas: c};
+}
+/* Citește 1–2 poze (sau un PDF) și întoarce câmpurile găsite. */
+async function readDocument(items, kind, ownerType, onStatus) {
+  let texts = []; let fields = {};
+  const merge = () => { const all = texts.join('\n'); const f = parseFor(kind, ownerType, all); for (const t of texts) { const g = parseFor(kind, ownerType, t); for (const k in g) if (g[k] && !f[k]) f[k] = g[k]; } fields = f; return f; };
+  const w = await getOCR();
+  const rec = async (canvas, psm, whitelist) => {
+    await w.setParameters({tessedit_pageseg_mode: psm, tessedit_char_whitelist: whitelist || '', preserve_interword_spaces: '1'});
+    const {data} = await w.recognize(canvas); return data.text || '';
+  };
+  for (const [idx, it] of items.slice(0, 2).entries()) {
+    let src = it.original || it.blob;
+    if (it.type === 'application/pdf') {
+      onStatus('Citesc PDF-ul…'); const p = await pdfToSources(it.blob);
+      if (p.text) { texts.push(p.text); merge(); if (goodEnough(kind, fields)) break; continue; }
+      src = p.canvas;
+    }
+    const img = src instanceof HTMLCanvasElement ? src : await loadImage(src);
+    const portrait = (img.naturalHeight || img.height) > (img.naturalWidth || img.width) * 1.1;
+    // documentele sunt pe orizontală; dacă poza e pe verticală, documentul e probabil rotit
+    const rots = portrait ? [90, 270, 0] : [0, 180];
+    let usedDeg = rots[0];
+    for (const deg of rots) {
+      let gotSomething = false;
+      const passes = [['max', '3'], ['max', '11'], ['bin', '3']];
+      for (const [pi, [mode, psm]] of passes.entries()) {
+        onStatus(`Citesc ${items.length > 1 ? `poza ${idx + 1}` : 'documentul'}… (pasul ${pi + 1} din ${passes.length})`);
+        const c = await prepCanvas(img, {deg, mode});
+        const t = await rec(c, psm); const before = fieldCount(fields);
+        texts.push(t); merge();
+        const U = deacc(t).toUpperCase();
+        if (fieldCount(fields) > before || detectDocType(U)) { gotSomething = true; usedDeg = deg; }
+        if (goodEnough(kind, fields)) break;
+      }
+      if (goodEnough(kind, fields) || gotSomething) break;
+    }
+    // buletin: citire separată a rândurilor <<< de jos (față la buletinul vechi, verso la cel nou)
+    const isCI = kind === 'ci' || fields.type === 'ci';
+    if (isCI && !(fields.name && fields.expiry)) {
+      onStatus('Citesc zona de jos a buletinului…');
+      for (const mode of ['bin', 'max']) {
+        const c = await prepCanvas(img, {deg: usedDeg, mode, crop: [0, 0.55, 1, 1], maxSide: 2600});
+        const t = await rec(c, '6', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<');
+        const m = parseMRZ(t); if (m.name && !fields.name) fields.name = m.name; if (m.expiry && !fields.expiry) fields.expiry = m.expiry;
+        if (fields.name && fields.expiry) break;
+      }
+    }
+    if (goodEnough(kind, fields)) break;
+  }
+  await w.setParameters({tessedit_char_whitelist: '', tessedit_pageseg_mode: '6'});
+  return fields;
+}
+function ocrBoxHTML(label) { return `<div class="small"><b>Sfat pentru citire automată mai bună:</b> în aplicația Fișiere apasă „…” sus → „Scanează documente”, scanează documentul, apoi alege-l aici cu „Galerie / PDF”. Scanarea îndreaptă documentul și elimină umbrele.</div><div class="banner info hidden" id="ocrBox" aria-live="polite"></div>${label ? `<button type="button" class="btn ghost block hidden" id="ocrRun">${esc(label)}</button>` : ''}`; }
 function ocrShow(html, cls = 'info') { const b = $('#ocrBox'); if (!b) return; b.className = 'banner ' + cls; b.innerHTML = html; }
 async function runOCR(kind, ownerType, apply) {
-  const first = UP.ids[0]; if (!first) return;
-  const f = await DB.get('files', first); if (!f || f.type === 'application/pdf') { ocrShow('Citirea automată merge doar din poze, nu din PDF.', 'warn'); return; }
-  ocrProgress = m => { if (m.status === 'recognizing text') ocrShow(`<b>Citesc documentul…</b> ${Math.round(m.progress * 100)}%`); else if (/load/.test(m.status)) ocrShow('<b>Pregătesc citirea automată…</b> Prima dată durează mai mult.'); };
-  ocrShow('<b>Citesc documentul…</b> Durează câteva secunde.');
+  if (!UP.ids.length) return;
+  const items = [];
+  for (const id of UP.ids.slice(0, 2)) { const f = await DB.get('files', id); if (f) items.push({blob: f.blob, type: f.type, original: UP.orig[id]}); }
+  if (!items.length) return;
+  let label = 'Citesc documentul…';
+  ocrProgress = m => { if (m.status === 'recognizing text') ocrShow(`<b>${esc(label)}</b> ${Math.round(m.progress * 100)}%`); else if (/load/.test(m.status)) ocrShow('<b>Pregătesc citirea automată…</b> Prima dată durează mai mult.'); };
+  ocrShow('<b>Citesc documentul…</b> Poate dura până la un minut.');
   try {
-    const fields = await readDocument(f.blob, kind, ownerType, s => ocrShow(`<b>${esc(s)}</b>`));
+    const fields = await readDocument(items, kind, ownerType, s => { label = s; ocrShow(`<b>${esc(s)}</b>`); });
     const done = apply(fields);
     if (done.length) ocrShow(`<b>Am completat automat:</b> ${esc(done.join(', '))}. Verifică datele înainte să salvezi.`, 'info');
-    else ocrShow('<b>Nu am găsit date în poză.</b> Completează manual sau încearcă o poză mai clară: documentul întreg, drept, bine luminat, fără reflexii.', 'warn');
+    else ocrShow('<b>Nu am găsit date în poză.</b> Completează manual sau încearcă din nou: documentul să umple aproape tot cadrul, drept, fără reflexii. Cel mai bine merge scanat din aplicația Fișiere (vezi sfatul de mai jos).', 'warn');
   } catch (e) {
     ocrShow('<b>Citirea automată nu a pornit.</b> Prima folosire are nevoie de internet, ca să se descarce motorul de citire (aprox. 6 MB). Datele le poți completa și manual.', 'warn');
   }
@@ -519,9 +704,9 @@ function sel(name, opts, val, attrs = '') { return `<select name="${name}" ${att
 function formData(form) { const o = {}; new FormData(form).forEach((v, k) => o[k] = typeof v === 'string' ? v.trim() : v); return o; }
 
 /* uploader de poze folosit în formulare */
-const UP = {ids: []};
+const UP = {ids: [], orig: {}};
 function uploaderHTML(label = 'Poze / PDF') {
-  return `<div class="fld"><label>${esc(label)}</label><div class="files" id="upFiles"></div><div class="grid2"><button type="button" class="btn" id="upCam">Fă o poză</button><button type="button" class="btn sec" id="upAny">Galerie / Fișiere</button></div><div class="hint">Pozele se micșorează automat ca să nu ocupe mult spațiu.</div></div>`;
+  return `<div class="fld"><label>${esc(label)}</label><div class="files" id="upFiles"></div><div class="grid2"><button type="button" class="btn" id="upCam">Fă o poză</button><button type="button" class="btn sec" id="upAny">Galerie / PDF</button></div><div class="hint">„Galerie / PDF” îți arată Poze, Fișiere și iCloud Drive: de acolo alegi și PDF-uri (ex. polița RCA primită pe email, salvată în Fișiere). Pozele se micșorează automat; PDF-urile se păstrează întregi.</div></div>`;
 }
 async function refreshUploader() {
   const box = $('#upFiles'); if (!box) return;
@@ -536,7 +721,7 @@ function bindUploader(onAdded) {
     const files = await pickFiles(camera); if (!files.length) return;
     toast('Se procesează…');
     const before = UP.ids.length;
-    for (const f of files) { try { const rec = await processFile(f); await DB.put('files', rec); UP.ids.push(rec.id); } catch (e) { toast('Nu am putut citi fișierul: ' + f.name); } }
+    for (const f of files) { try { const rec = await processFile(f); await DB.put('files', rec); UP.ids.push(rec.id); if (rec.type !== 'application/pdf') UP.orig[rec.id] = f; } catch (e) { toast('Nu am putut citi fișierul: ' + f.name); } }
     await refreshUploader();
     if (onAdded && before === 0 && UP.ids.length) onAdded();
   };
@@ -618,7 +803,7 @@ function carForm(id) {
   const c = id ? car(id) : {}; if (id && !c) return notFound();
   const drv = [['', '— niciunul —'], ...S.drivers.map(d => [d.id, d.name])];
   UP.ids = [];
-  const talonCard = id ? '' : `<div class="card pad" style="display:flex;flex-direction:column;gap:10px"><div style="font-weight:600">Completează automat din talon</div><div class="small">Fotografiază talonul și completez eu numărul, marca, modelul, seria de șasiu, anul și combustibilul. Poza se salvează la documentele mașinii.</div>${uploaderHTML('Poză talon')}${ocrBoxHTML('Citește din nou talonul')}</div>`;
+  const talonCard = id ? '' : `<div class="card pad" style="display:flex;flex-direction:column;gap:10px"><div style="font-weight:600">Completează automat din talon</div><div class="small">Fotografiază talonul și completez eu numărul, marca, modelul, seria de șasiu, anul și combustibilul. Poza se salvează la documentele mașinii.</div>${uploaderHTML('Poză sau PDF talon')}${ocrBoxHTML('Citește din nou talonul')}</div>`;
   let html = header(id ? 'Editează mașina' : 'Mașină nouă', {back: id ? '#/car/' + id : '#/cars'}) + `<main><form class="f" id="f">
   ${talonCard}
   ${field('Marcă și model *', inp('name', c.name, 'required placeholder="ex. Dacia Logan" autocomplete="off"'))}
@@ -682,7 +867,7 @@ function driverForm(id) {
   renderTabs('drivers');
   const p = id ? driver(id) : {}; if (id && !p) return notFound();
   UP.ids = []; const ciData = {};
-  const ciCard = id ? '' : `<div class="card pad" style="display:flex;flex-direction:column;gap:10px"><div style="font-weight:600">Completează automat din buletin</div><div class="small">Fotografiază fața buletinului și completez numele, iar buletinul se salvează cu data expirării. Poți adăuga și versoul ca a doua poză. CNP-ul nu este citit și nu este salvat separat.</div>${uploaderHTML('Poze buletin')}${ocrBoxHTML('Citește din nou buletinul')}</div>`;
+  const ciCard = id ? '' : `<div class="card pad" style="display:flex;flex-direction:column;gap:10px"><div style="font-weight:600">Completează automat din buletin</div><div class="small">Fotografiază fața buletinului și completez numele, iar buletinul se salvează cu data expirării. Poți adăuga și versoul ca a doua poză. CNP-ul nu este citit și nu este salvat separat.</div>${uploaderHTML('Poze sau PDF buletin')}${ocrBoxHTML('Citește din nou buletinul')}</div>`;
   const html = header(id ? 'Editează șofer' : 'Șofer nou', {back: id ? '#/driver/' + id : '#/drivers'}) + `<main><form class="f" id="f">
   ${ciCard}
   ${field('Nume *', inp('name', p.name, 'required autocomplete="name"'))}
@@ -899,13 +1084,22 @@ async function showViewer(docId, idx) {
   const u = await fileURL(ids[i]);
   const ov = document.createElement('div'); ov.className = 'overlay'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', docName(d));
   ov.innerHTML = `<div class="bar2"><button class="iconbtn" id="vx" aria-label="Închide">×</button><div class="ttl">${esc(docName(d))} · ${esc(ownerLabel(d))}</div><a class="iconbtn" href="#/doc/${d.id}" aria-label="Detalii" style="font-size:15px">i</a></div>
-  <div class="stage">${u ? (u.type === 'application/pdf' ? `<div style="text-align:center;color:#fff;padding:20px"><p>Document PDF</p><a class="btn" href="${u.url}" target="_blank" rel="noopener">Deschide PDF-ul</a></div>` : `<img src="${u.url}" alt="${esc(docName(d))}">`) : '<p style="color:#fff">Fișier lipsă</p>'}</div>
+  <div class="stage${u && u.type === 'application/pdf' ? ' pdf' : ''}">${u ? (u.type === 'application/pdf' ? `<div class="pdfpages" id="pdfPages"><p style="color:#fff;text-align:center">Se deschide PDF-ul…</p></div>` : `<img src="${u.url}" alt="${esc(docName(d))}">`) : '<p style="color:#fff">Fișier lipsă</p>'}</div>
   <div class="nav2">${ids.length > 1 ? `<button class="iconbtn" id="vp" aria-label="Anterioara" ${i === 0 ? 'disabled' : ''}>‹</button><span>${i + 1} / ${ids.length}</span><button class="iconbtn" id="vn" aria-label="Următoarea" ${i === ids.length - 1 ? 'disabled' : ''}>›</button>` : '<span></span>'}</div>`;
   document.body.appendChild(ov);
   const close = () => history.length > 1 ? history.back() : (location.hash = '#/');
   $('#vx', ov).onclick = close;
   const go = k => location.replace(`#/view/${d.id}/${k}`);
   if ($('#vp', ov)) { $('#vp', ov).onclick = () => go(i - 1); $('#vn', ov).onclick = () => go(i + 1); }
+  if (u && u.type === 'application/pdf') {
+    const box = $('#pdfPages', ov);
+    try {
+      const f = await DB.get('files', ids[i]); const doc = await openPDF(f.blob); box.innerHTML = '';
+      const width = Math.min(1600, Math.round(window.innerWidth * (window.devicePixelRatio || 2)));
+      for (let n = 1; n <= Math.min(doc.numPages, 15); n++) { const c = await renderPDFPage(doc, n, width); c.setAttribute('role', 'img'); c.setAttribute('aria-label', `${docName(d)}, pagina ${n}`); box.appendChild(c); }
+      if (doc.numPages > 15) box.insertAdjacentHTML('beforeend', '<p style="color:#fff;text-align:center">Se afișează primele 15 pagini.</p>');
+    } catch (e) { box.innerHTML = `<div style="text-align:center;color:#fff;padding:20px"><p>Nu pot afișa PDF-ul aici.</p><a class="btn" href="${u.url}" target="_blank" rel="noopener">Deschide PDF-ul</a></div>`; }
+  }
   let sx = null; const stage = $('.stage', ov);
   stage.addEventListener('touchstart', ev => { sx = ev.touches.length === 1 ? ev.touches[0].clientX : null; }, {passive: true});
   stage.addEventListener('touchend', ev => { if (sx == null || (window.visualViewport && visualViewport.scale > 1.05)) return; const dx = ev.changedTouches[0].clientX - sx; if (dx < -60 && i < ids.length - 1) go(i + 1); if (dx > 60 && i > 0) go(i - 1); sx = null; });
@@ -1067,6 +1261,7 @@ function parseHash() {
   return {parts: path.split('/').filter(Boolean), q};
 }
 async function render() {
+  UP.orig = {};
   $$('.overlay').forEach(x => x.remove());
   document.body.classList.remove('dark');
   const {parts: p, q} = parseHash();
